@@ -1,0 +1,17 @@
+{
+  "crons": [
+    {
+      "path": "/api/coletar",
+      "schedule": "5 3 * * *"
+    }
+  ],
+  "functions": {
+    "api/coletar.js": {
+      "maxDuration": 300
+    },
+    "api/dados.js": {
+      "maxDuration": 30
+    }
+  },
+  "outputDirectory": "public"
+}
