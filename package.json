@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "description": "Rotina diária que guarda no Supabase os números da caixa do suporte no Gmail.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "token": "node --env-file=.env scripts/gerar-refresh-token.mjs",
     "teste": "node --env-file=.env scripts/rodar-local.mjs --sem-gravar",
-    "rodar": "node --env-file=.env scripts/rodar-local.mjs"
+    "rodar": "node --env-file=.env scripts/rodar-local.mjs",
+    "painel": "node --env-file=.env scripts/painel-local.mjs"
   }
 }
