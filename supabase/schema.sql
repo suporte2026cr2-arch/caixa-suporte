@@ -98,3 +98,14 @@ insert into responsaveis (etiqueta, nome) values
   ('suporte-vinicius', 'Vinicius'),
   ('suporte-beatriz', 'Beatriz')
 on conflict (etiqueta) do nothing;
+
+-- Prévia do dia (botão Hoje do painel). Não é o dado oficial: a coleta da meia-noite grava o dia completo e apaga as prévias antigas.
+create table if not exists contagem_agora (
+  dia         date not null,
+  parte       text not null,                -- caixa (foto + recebidas) ou concluidas
+  dados       jsonb not null,
+  contado_em  timestamptz not null default now(),
+  primary key (dia, parte)
+);
+
+alter table contagem_agora enable row level security;

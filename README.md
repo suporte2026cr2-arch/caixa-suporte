@@ -25,7 +25,7 @@ Só números e etiquetas são guardados. Nenhum assunto, texto ou remetente de e
 
 ## Configuração (uma vez)
 
-1. **Supabase:** crie o projeto e rode `supabase/schema.sql` no SQL Editor. Confira a lista de `responsaveis` com a da extensão.
+1. **Supabase:** crie o projeto e rode `supabase/schema.sql` no SQL Editor. Se o banco já existia antes da prévia de hoje, rode só `supabase/contagem_agora.sql`. Confira a lista de `responsaveis` com a da extensão.
 2. **Google Cloud** (conta Google da CR2):
    - Ative a Gmail API.
    - Tela de consentimento OAuth: tipo **Interno** (Workspace). Com tipo "Externo" em modo de teste, o refresh token expira em 7 dias.
@@ -47,13 +47,13 @@ Cada item do menu é uma página separada, com endereço próprio (ex.: `/#equip
 |---|---|
 | **Resumo** (`#resumo`) | Caixa agora, sem dono, recebidas, concluídas e vazão (concluídas ÷ recebidas) no período, mais a complexidade (leve, moderada, complexa, sem classificação) das recebidas e concluídas. |
 | **Fluxo diário** (`#fluxo`) | Recebidas × concluídas por dia e a tabela por dia. Os últimos 7 dias ficam sombreados porque as recebidas ainda podem crescer. |
-| **Caixa** (`#caixa`) | Foto gravada por card e evolução do suporte geral e do sem dono. O botão **Atualizar contagem de hoje** mostra a caixa de agora e as recebidas e concluídas de hoje até o momento (veja abaixo). |
+| **Caixa** (`#caixa`) | Foto por card, separada em **Caixas do suporte** (geral, sem dono, contato@cr2.co) e **Analistas**, e evolução do suporte geral e do sem dono. **Contar de novo** mostra a caixa de agora e as recebidas e concluídas de hoje até o momento (veja abaixo). |
 | **Equipe** (`#equipe`) | Concluídas por analista (média por dia útil, participação, complexidade, retorno, caixa e premium atuais) e mapa de calor por dia. |
 | **Rotina** (`#rotina`) | Últimas execuções da coleta, com status e erros. |
 
 No topo de todas as páginas: período (**Hoje**, Ontem, 7, 14, 30, 90 dias ou datas livres; **Hoje** mostra o painel inteiro com a contagem de agora, que não é gravada; para um dia só, use a mesma data nos dois campos), **Atualizar** e **Baixar CSV** (exporta o período; separador `;`, abre no Excel).
 
-**Contagem de agora** (`/api/agora`): conta direto no Gmail na hora em que você clica e **não grava nada**. O número que fica guardado é sempre o da coleta da meia-noite. Vem em duas partes: a caixa e as recebidas de hoje em ~5 s (`?parte=caixa`), as concluídas de hoje em ~2 min (`?parte=concluidas`, porque lê o histórico de etiquetas do Gmail). Cada clique gasta cota da Gmail API; evite clicar várias vezes seguidas.
+**Prévia de hoje** (botão **Hoje**, rota `/api/agora`): conta no Gmail o dia em curso e **salva a prévia** na tabela `contagem_agora`, para não ler o Gmail de novo a cada clique. Abrir "Hoje" mostra a última prévia salva, com o horário; **Contar de novo** atualiza. Como na extensão do Automação, a recontagem só relê as conversas concluídas que mudaram desde a última vez (~30 s em vez de ~2 min). A prévia **não é o dado oficial**: a coleta da meia-noite grava o dia completo nas tabelas oficiais e apaga as prévias dos dias anteriores. Sem a tabela `contagem_agora`, funciona igual, só sem salvar. Cada contagem gasta cota da Gmail API; evite contar várias vezes seguidas.
 
 Para ver o visual sem dados reais: abra `/?demo=1` ou clique em "Ver com dados de exemplo" (números inventados, marcados na tela).
 

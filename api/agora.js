@@ -1,27 +1,59 @@
-// Contagem de AGORA, direto do Gmail (botão "Atualizar contagem de hoje" do painel).
+// Prévia de HOJE, direto do Gmail (botão "Hoje" e "Contar de novo" do painel).
 //   GET /api/agora?parte=caixa        foto da caixa + recebidas de hoje (rápido, ~5 s)
-//   GET /api/agora?parte=concluidas   concluídas de hoje, total e por analista (lento, ~2 min: lê o histórico do Gmail)
+//   GET /api/agora?parte=concluidas   concluídas de hoje, total e por analista (lê o histórico do Gmail)
+//   &novo=1                           conta de novo; sem ele, devolve a última prévia salva de hoje, se houver
 // Com Authorization: Bearer <DASH_SENHA>.
-// Não grava nada no Supabase: o número que fica guardado é o da rotina da meia-noite (/api/coletar).
-import { select } from '../lib/supabase.js';
+// A prévia fica salva em contagem_agora (para não ler o Gmail a cada clique), mas NÃO é o dado oficial:
+// a coleta da meia-noite (/api/coletar) grava o dia completo nas tabelas oficiais e apaga as prévias antigas.
+// Se a tabela contagem_agora não existir, funciona igual, só sem salvar.
+import { select, upsert } from '../lib/supabase.js';
 import { hojeBR, fotoCaixa, recebidasDoDia, concluidasDoDia } from '../lib/coleta.js';
 import { conferirSenha } from '../lib/senha.js';
+
+async function lerSalvo(dia, parte) {
+  try {
+    const [linha] = await select('contagem_agora', `select=dados,contado_em&dia=eq.${dia}&parte=eq.${parte}`);
+    return linha || null;
+  } catch (err) {
+    console.warn('[agora] sem prévia salva:', err.message);
+    return null;
+  }
+}
+async function salvar(dia, parte, dados, contadoEm) {
+  try {
+    await upsert('contagem_agora', [{ dia, parte, dados, contado_em: contadoEm }], 'dia,parte');
+    return true;
+  } catch (err) {
+    console.warn('[agora] não salvou a prévia:', err.message);
+    return false;
+  }
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!(await conferirSenha(req, res))) return;
-  const parte = new URL(req.url, 'http://localhost').searchParams.get('parte') || 'caixa';
+  const params = new URL(req.url, 'http://localhost').searchParams;
+  const parte = params.get('parte') || 'caixa';
+  const novo = params.get('novo') === '1';
   if (!['caixa', 'concluidas'].includes(parte)) return res.status(400).json({ erro: 'Use parte=caixa ou parte=concluidas.' });
   const dia = hojeBR();
   try {
-    const responsaveis = await select('responsaveis', 'select=etiqueta,nome&order=nome');
-    if (parte === 'caixa') {
-      const caixa = await fotoCaixa(dia, responsaveis);
-      const recebidas = await recebidasDoDia(dia);
-      return res.status(200).json({ dia, em: new Date().toISOString(), caixa, recebidas });
+    const salvo = await lerSalvo(dia, parte);
+    if (salvo && !novo) {
+      return res.status(200).json({ dia, em: salvo.contado_em, salvo: true, ...salvo.dados.resultado });
     }
-    const { diaria, porPessoa } = await concluidasDoDia(dia, responsaveis);
-    return res.status(200).json({ dia, em: new Date().toISOString(), concluidas: diaria, porPessoa });
+    const responsaveis = await select('responsaveis', 'select=etiqueta,nome&order=nome');
+    const em = new Date().toISOString();
+    let resultado, cache;
+    if (parte === 'caixa') {
+      resultado = { caixa: await fotoCaixa(dia, responsaveis), recebidas: await recebidasDoDia(dia) };
+    } else {
+      cache = salvo?.dados?.cache || {}; // etiquetas já lidas hoje: só relê as conversas que mudaram
+      const { diaria, porPessoa } = await concluidasDoDia(dia, responsaveis, cache);
+      resultado = { concluidas: diaria, porPessoa };
+    }
+    const gravou = await salvar(dia, parte, { resultado, ...(cache ? { cache } : {}) }, em);
+    return res.status(200).json({ dia, em, salvo: gravou, ...resultado });
   } catch (err) {
     console.error(`[agora:${parte}]`, err);
     return res.status(500).json({ erro: 'Não foi possível contar agora. Tente de novo em alguns minutos.' });
