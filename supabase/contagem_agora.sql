@@ -13,3 +13,6 @@ create table if not exists contagem_agora (
 );
 
 alter table contagem_agora enable row level security;
+
+-- Este projeto do Supabase não libera tabelas novas sozinho: o servidor (service_role) precisa da permissão.
+grant select, insert, update, delete on table contagem_agora to service_role;

@@ -15,3 +15,6 @@ create table if not exists entradas_suporte (
 create index if not exists entradas_suporte_dia on entradas_suporte (dia_entrada);
 
 alter table entradas_suporte enable row level security;
+
+-- Este projeto do Supabase não libera tabelas novas sozinho: o servidor (service_role) precisa da permissão.
+grant select, insert, update, delete on table entradas_suporte to service_role;

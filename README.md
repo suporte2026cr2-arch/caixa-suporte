@@ -27,7 +27,7 @@ Só números, etiquetas, ids do Gmail e horários são guardados. Nenhum assunto
 
 ## Configuração (uma vez)
 
-1. **Supabase:** crie o projeto e rode `supabase/schema.sql` no SQL Editor. Se o banco já existia, rode só os arquivos novos: `supabase/contagem_agora.sql` (prévia de hoje) e `supabase/entradas_suporte.sql` (Check). Confira a lista de `responsaveis` com a da extensão.
+1. **Supabase:** crie o projeto e rode `supabase/schema.sql` no SQL Editor. Se o banco já existia, rode só os arquivos novos: `supabase/contagem_agora.sql` (prévia de hoje) e `supabase/entradas_suporte.sql` (Check). Os dois arquivos têm o `grant ... to service_role`: sem ele o servidor recebe "permission denied". Confira a lista de `responsaveis` com a da extensão.
 2. **Google Cloud** (conta Google da CR2):
    - Ative a Gmail API.
    - Tela de consentimento OAuth: tipo **Interno** (Workspace). Com tipo "Externo" em modo de teste, o refresh token expira em 7 dias.
@@ -70,6 +70,7 @@ Para ver o visual sem dados reais: abra `/?demo=1` ou clique em "Ver com dados d
 - A entrada no suporte é **estimada** em `lib/entradas.js`: a etiqueta foi posta depois da última mensagem que chegou antes dela e antes da primeira que chegou depois. Na prática, a faixa tem poucos minutos (teste de 30/11: mediana 1,2 min, máximo 13 min). A página marca com "≈" as faixas maiores que 10 min.
 - Um registro por **e-mail recebido** (não por conversa), pelo dia em que **entrou no suporte**. Se o e-mail já chegou com a etiqueta (filtro do Gmail), a entrada é a própria chegada.
 - Gravado todo dia às **00:35** (segundo cron, `/api/coletar?etapa=entradas`), separado da coleta das 00:05 para não somar tempo nem disputar a cota do Gmail. Leva ~2 min.
+- **Hoje:** com o botão Hoje, a página conta o Check do dia até agora (`/api/agora?parte=entradas`, ~1 a 3 min), depois da prévia de caixa e concluídas, para não estourar a cota por minuto do Gmail. Fica salvo em `contagem_agora`; na página Check, "Contar de novo" reconta só o Check. O dado oficial continua sendo o das 00:35.
 - Tabela `entradas_suporte`: só ids do Gmail e horários. Nada de assunto, texto ou remetente.
 - Para preencher dias anteriores (até 6 dias atrás): `npm run rodar -- 2026-11-30 --entradas` ou a chamada abaixo com `etapa=entradas`.
 

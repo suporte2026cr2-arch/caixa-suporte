@@ -723,8 +723,12 @@ async function chamarAgora(parte, novo) {
   if (!r.ok) throw new Error(j.erro || 'Erro ao contar agora.');
   return j;
 }
-async function atualizarAgora(novo = false) {
-  const btn = $('#btn-agora'); if (btn.disabled) return;
+function atualizarAgora(novo = false) {
+  if ($('#btn-agora').disabled) return estado.agoraPromise;
+  return (estado.agoraPromise = contarAgora(novo));
+}
+async function contarAgora(novo) {
+  const btn = $('#btn-agora');
   btn.disabled = true; btn.lastChild.textContent = 'Contando…';
   estado.agora = { em: null };
   estado.verFoto = 'agora';
@@ -758,6 +762,8 @@ async function atualizarAgora(novo = false) {
     redesenhar();
   }
 }
+// "Contar de novo": na página Check, reconta só o Check de hoje; nas outras, caixa e concluídas.
+function recontar() { if (estado.hoje && location.hash === '#check') { if (!estado.check?.carregando) carregarCheck(true); } else atualizarAgora(true); }
 
 const COLS = [
   ['nome', 'Analista'], ['total', 'Concluídas', 1], ['media', 'Média/dia útil', 1], ['part', 'Participação', 1],
@@ -853,23 +859,30 @@ function gerarCheckDemo(de, ate) {
 }
 
 async function carregarCheck(forcar = false) {
-  if (estado.hoje) { desenharCheck(); return; }
-  const chave = `${estado.de}|${estado.ate}|${estado.demo}`;
+  const chave = estado.hoje ? `hoje|${estado.ate}|${estado.demo}` : `${estado.de}|${estado.ate}|${estado.demo}`;
   if (!forcar && estado.check?.chave === chave) { desenharCheck(); return; }
+  const seq = (estado.checkSeq = (estado.checkSeq || 0) + 1);
   estado.check = { chave, carregando: true };
   desenharCheck();
   try {
-    let lista;
+    let lista, em = null;
     if (estado.demo) lista = gerarCheckDemo(estado.de, estado.ate);
-    else {
+    else if (estado.hoje) {
+      // Espera a prévia de caixa e concluídas: as duas juntas estouram a cota por minuto do Gmail.
+      await null; // deixa a prévia (chamada logo depois de desenhar) começar primeiro
+      if (!forcar) await estado.agoraPromise?.catch(() => {});
+      const j = await chamarAgora('entradas', forcar);
+      lista = j.entradas; em = j.em;
+    } else {
       const r = await fetch(`/api/check?de=${estado.de}&ate=${estado.ate}`, { headers: { Authorization: 'Bearer ' + store.get('senha-painel') } });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.erro || 'Erro ao carregar o Check.');
       lista = j.entradas;
     }
-    if (estado.check.chave !== chave) return; // o período mudou enquanto carregava
-    estado.check = { chave, entradas: prepararEntradas(lista) };
+    if (estado.checkSeq !== seq) return; // o período mudou (ou contou de novo) enquanto carregava
+    estado.check = { chave, em, entradas: prepararEntradas(lista) };
   } catch (e) {
+    if (estado.checkSeq !== seq) return;
     estado.check = { chave, erro: e.message };
   }
   desenharCheck();
@@ -878,10 +891,10 @@ async function carregarCheck(forcar = false) {
 function desenharCheck() {
   const ck = estado.check;
   const aviso = (txt) => { $('#check-kpis').innerHTML = `<div class="vazio">${txt}</div>`; ['#check-faixas', '#check-dias', '#check-lista'].forEach((s) => { $(s).innerHTML = ''; }); };
-  if (estado.hoje) return aviso('O Check de hoje ainda não existe: os horários de cada dia são gravados na coleta das 00:35. Escolha "Ontem" ou um período.');
-  if (!ck || ck.carregando) return aviso('Carregando…');
+  if (!ck || ck.carregando) return aviso(estado.hoje && !estado.demo ? '<span class="carregando-txt">Contando o Check de hoje no Gmail…</span> leva cerca de 3 min na primeira vez.' : 'Carregando…');
   if (ck.erro) return aviso(esc(ck.erro));
   const E = ck.entradas;
+  if (!E.length && estado.hoje) return aviso('Nenhum e-mail entrou no suporte hoje até agora.');
   if (!E.length) return aviso('Sem dados do Check neste período. A coleta grava um dia por vez, a partir de quando começou a rodar (dá para reprocessar até 6 dias atrás).');
   const manuais = E.filter((e) => !e.na_chegada), tempos = manuais.map((e) => e.atraso).sort((a, b) => a - b);
   const mais1h = manuais.filter((e) => e.atraso > 60).length, mais1d = manuais.filter((e) => e.atraso > 1440).length;
@@ -892,7 +905,7 @@ function desenharCheck() {
     tile('90% entraram em até', tempos.length ? duracao(quantil(tempos, 0.9)) : '–', `o mais demorado: ${tempos.length ? duracao(tempos.at(-1)) : '–'}`),
     tile('Mais de 1 h', fmt(mais1h), `${pct(mais1h, E.length)} das entradas${mais1d ? ` · ${fmt(mais1d)} com mais de 1 dia` : ''}`),
     tile('Já chegaram com a etiqueta', fmt(E.length - manuais.length), `${pct(E.length - manuais.length, E.length)} (filtro do Gmail)`),
-  ].join('')}</div>`;
+  ].join('')}</div>${estado.hoje ? `<p class="aviso">Prévia de hoje${ck.em ? `, contada às ${hora(ck.em)}` : ''}: fica salva para não ler o Gmail a cada clique. Use "Contar de novo" para atualizar. O dia completo é gravado na coleta das 00:35.</p>` : ''}`;
 
   // distribuição
   const cont = FAIXAS_TEMPO.map(([n, f]) => [n, E.filter(f).length]);
@@ -969,7 +982,7 @@ $('#check-csv').addEventListener('click', baixarCSVCheck);
 $('#check-filtro').addEventListener('change', () => { estado.checkLimite = 200; desenharListaCheck(); });
 $('#check-ordem').addEventListener('change', () => { estado.checkLimite = 200; desenharListaCheck(); });
 $('#btn-agora').addEventListener('click', () => atualizarAgora(true));
-$('#btn-recontar').addEventListener('click', () => atualizarAgora(true));
+$('#btn-recontar').addEventListener('click', recontar);
 document.querySelectorAll('#seg-foto button').forEach((b) => b.addEventListener('click', () => { estado.verFoto = b.dataset.foto; if (estado.calc) caixas(estado.calc); }));
 $('#form-login').addEventListener('submit', (ev) => { ev.preventDefault(); store.set('senha-painel', $('#senha').value); estado.demo = false; carregar(); });
 $('#btn-demo').addEventListener('click', () => { estado.demo = true; carregar(); });

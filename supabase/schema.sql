@@ -109,6 +109,7 @@ create table if not exists contagem_agora (
 );
 
 alter table contagem_agora enable row level security;
+grant select, insert, update, delete on table contagem_agora to service_role;
 
 -- Check: chegada e entrada na etiqueta suporte de cada e-mail (só ids e horários). Veja supabase/entradas_suporte.sql.
 create table if not exists entradas_suporte (
@@ -124,3 +125,4 @@ create table if not exists entradas_suporte (
 create index if not exists entradas_suporte_dia on entradas_suporte (dia_entrada);
 
 alter table entradas_suporte enable row level security;
+grant select, insert, update, delete on table entradas_suporte to service_role;
