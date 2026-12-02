@@ -127,6 +127,8 @@ section { scroll-margin-top: 16px; }
 .pilha-linha { display: grid; grid-template-columns: 90px 1fr 56px; gap: 10px; align-items: center; margin: 10px 0; font-size: 13px; }
 
 /* cards da caixa */
+.selo-aovivo { background: var(--ok-bg); color: var(--ok); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.selo-aovivo::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .btn:disabled { opacity: .6; cursor: progress; }
 .carregando-txt { font-size: 18px; color: var(--text-3); animation: pulsar 1.2s ease-in-out infinite; }
 @keyframes pulsar { 50% { opacity: .4; } }
@@ -217,7 +219,9 @@ tr:last-child td { border-bottom: 0; }
       </div>
       <div class="filtros">
         <span class="selo-demo" id="selo-demo" hidden>Dados de exemplo</span>
+        <span class="selo-aovivo" id="selo-aovivo" hidden></span>
         <div class="seg" role="group" aria-label="Período">
+          <button data-dias="0" title="Contagem de agora, direto do Gmail. Não é gravada.">Hoje</button>
           <button data-dias="1" title="Só o dia de ontem">Ontem</button>
           <button data-dias="7">7 dias</button>
           <button data-dias="14">14 dias</button>
@@ -388,7 +392,9 @@ async function carregar() {
     }
     $('#login').hidden = true;
     $('#selo-demo').hidden = !estado.demo;
+    if (estado.hoje) estado.agora = null;
     desenhar();
+    if (estado.hoje) atualizarAgora(); // hoje ainda não foi gravado: conta agora no Gmail
   } catch (e) {
     $('#sub-periodo').textContent = 'Erro: ' + e.message;
     if (!estado.dados) { store.del('senha-painel'); mostrarLogin('Erro: ' + e.message); }
@@ -436,11 +442,25 @@ function calcular(d) {
 }
 
 // ---------- desenho ----------
+// Modo "Hoje": o dia de hoje ainda não foi gravado (a coleta roda à meia-noite), então o painel usa a contagem de agora.
+function comAgora(base) {
+  const ag = estado.agora || {}, dia = base.ate;
+  const linha = { dia, ...(ag.recebidas || {}), ...(ag.concluidas || {}), dia };
+  return { ...base,
+    analise: ag.recebidas || ag.concluidas ? [linha] : [],
+    pessoas: (ag.porPessoa || []).map((p) => ({ ...p, dia })),
+    caixa: (ag.caixa || []).map((x) => ({ ...x, dia, tirado_em: ag.em })) };
+}
 function desenhar() {
-  const d = estado.dados; const c = calcular(d);
+  const d = estado.hoje ? comAgora(estado.dados) : estado.dados; const c = calcular(d);
+  estado.vista = d;
+  $('#selo-aovivo').hidden = !estado.hoje;
+  $('#selo-aovivo').textContent = estado.agora?.em ? `Ao vivo · ${hora(estado.agora.em)} · não gravado` : 'Ao vivo · contando…';
   estado.calc = c;
   $('#de').value = d.de; $('#ate').value = d.ate;
-  $('#sub-periodo').textContent = d.de === d.ate
+  $('#sub-periodo').textContent = estado.hoje
+    ? `Hoje, ${SEMANA[diaSemana(d.de)]}, ${curto(d.de)} · até agora · ainda não gravado (a coleta grava à meia-noite)`
+    : d.de === d.ate
     ? `${SEMANA[diaSemana(d.de)]}, ${curto(d.de)} · 1 dia · ${c.diasComDados.length ? 'com dados' : 'sem dados gravados'}`
     : `${longo(d.de)} a ${longo(d.ate)} · ${c.dias.length} dias · ${c.diasComDados.length} com dados`;
   kpis(d, c); classes(c); fluxo(d, c); caixas(c); evolucaoCaixa(c); equipe(c); calor(c); execucoes(d); tabelaDias(c);
@@ -456,9 +476,11 @@ function kpis(d, c) {
   $('#kpis').innerHTML = [
     tile('Na caixa agora', fmt(ger?.total), deltaCaixa == null ? 'mensagens · suporte geral' : `<span class="delta">${sinal(deltaCaixa)}</span> desde ${curto(c.diasFoto[0])}`),
     tile('Sem dono agora', fmt(sd?.total), sd && ct ? `${fmt(sd.total - ct.total)} sem os do contato@cr2.co` : 'mensagens'),
-    tile('Recebidas', fmt(c.rec), c.uteis.length ? `${fmt1(c.rec / c.diasComDados.length)} por dia` : 'conversas'),
-    tile('Concluídas', fmt(c.conc), c.uteis.length ? `${fmt1(c.conc / c.uteis.length)} por dia útil` : 'conversas'),
-    tile('Vazão', pct(c.conc, c.rec), `<span class="delta">${sinal(saldo)}</span> concluídas − recebidas`),
+    tile('Recebidas', fmt(c.rec), c.dias.length > 1 && c.uteis.length ? `${fmt1(c.rec / c.diasComDados.length)} por dia` : 'conversas'),
+    ...(estado.hoje && !estado.agora?.concluidas
+      ? [tile('Concluídas', estado.agora?.erroConc ? '–' : '<span class="carregando-txt">contando…</span>', estado.agora?.erroConc ? esc(estado.agora.erroConc) : 'leva cerca de 2 min'), tile('Vazão', '–', 'aguardando as concluídas')]
+      : [tile('Concluídas', fmt(c.conc), c.dias.length > 1 && c.uteis.length ? `${fmt1(c.conc / c.uteis.length)} por dia útil` : 'conversas'),
+         tile('Vazão', pct(c.conc, c.rec), `<span class="delta">${sinal(saldo)}</span> concluídas − recebidas`)]),
   ].join('');
 }
 
@@ -613,8 +635,8 @@ function evolucaoCaixa(c) {
 
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 function caixas(c) {
-  const ag = estado.agora, verAgora = estado.verFoto === 'agora' && ag?.caixa;
-  $('#seg-foto').hidden = !ag?.caixa;
+  const ag = estado.agora, verAgora = (estado.hoje || estado.verFoto === 'agora') && ag?.caixa;
+  $('#seg-foto').hidden = !ag?.caixa || estado.hoje; // no modo Hoje não há foto gravada para comparar
   document.querySelectorAll('#seg-foto button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.foto === (verAgora ? 'agora' : 'gravada'))));
   hojeAgora();
   const foto = verAgora ? new Map(ag.caixa.map((x) => [x.card, x])) : c.ultimaFoto;
@@ -626,7 +648,7 @@ function caixas(c) {
     const tir = [...foto.values()][0]?.tirado_em;
     $('#foto-quando').textContent = `Mensagens na caixa de entrada · gravada em ${tir ? new Date(tir).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : curto(c.diasFoto.at(-1))}`;
   }
-  const base = verAgora ? c.ultimaFoto : null; // compara com a última foto gravada
+  const base = verAgora && !estado.hoje ? c.ultimaFoto : null; // compara com a última foto gravada
   const fixos = ['suporte-geral', 'suporte-sem-dono', 'suporte-contato'];
   const linhasCx = [...fixos.map((k) => foto.get(k)).filter(Boolean), ...[...foto.values()].filter((x) => !fixos.includes(x.card)).sort((a, b) => b.total - a.total)];
   $('#caixas').innerHTML = linhasCx.map((x) => {
@@ -666,19 +688,23 @@ async function atualizarAgora() {
   btn.disabled = true; btn.lastChild.textContent = 'Contando…';
   estado.agora = { em: null };
   estado.verFoto = 'agora';
+  // No modo "Hoje" a contagem alimenta o painel inteiro; fora dele, só a página Caixa.
+  const redesenhar = () => (estado.hoje ? desenhar() : estado.calc && caixas(estado.calc));
+  redesenhar();
   try {
     if (estado.demo) {
+      const dd = estado.dados, a = dd.analise.at(-1) || {};
+      const so = (pref) => Object.fromEntries(Object.entries(a).filter(([k]) => k.startsWith(pref)));
       await new Promise((r) => setTimeout(r, 600));
-      const ult = estado.calc?.ultimaFoto;
-      estado.agora = { em: new Date().toISOString(), recebidas: { recebidas: 31 },
-        caixa: ult ? [...ult.values()].map((x) => ({ ...x, total: Math.max(0, x.total + Math.round((Math.random() - 0.4) * 8)) })) : [] };
-      caixas(estado.calc);
+      estado.agora = { em: new Date().toISOString(), recebidas: so('recebidas'),
+        caixa: dd.caixa.filter((x) => x.dia === dd.ate).map((x) => ({ ...x, total: Math.max(0, x.total + Math.round((Math.random() - 0.4) * 8)) })) };
+      redesenhar();
       await new Promise((r) => setTimeout(r, 1500));
-      Object.assign(estado.agora, { concluidas: { concluidas: 24 }, emConc: new Date().toISOString() });
+      Object.assign(estado.agora, { concluidas: so('concluidas'), porPessoa: dd.pessoas.filter((p) => p.dia === dd.ate), emConc: new Date().toISOString() });
     } else {
       const a = await chamarAgora('caixa');
       estado.agora = { em: a.em, caixa: a.caixa, recebidas: a.recebidas };
-      caixas(estado.calc);
+      redesenhar();
       try {
         const b = await chamarAgora('concluidas');
         Object.assign(estado.agora, { concluidas: b.concluidas, porPessoa: b.porPessoa, emConc: b.em });
@@ -689,7 +715,7 @@ async function atualizarAgora() {
     estado.verFoto = 'gravada';
   } finally {
     btn.disabled = false; btn.lastChild.textContent = 'Atualizar contagem de hoje';
-    if (estado.calc) caixas(estado.calc);
+    redesenhar();
   }
 }
 
@@ -746,26 +772,29 @@ function tabelaDias(c) {
 
 // ---------- CSV ----------
 function baixarCSV() {
-  const d = estado.dados, c = estado.calc; if (!d) return;
+  const d = estado.vista || estado.dados, c = estado.calc; if (!d) return;
   const q = (v) => (v == null ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const linhasCSV = [['secao', 'dia', 'analista', 'recebidas', 'concluidas', 'leve', 'moderada', 'complexa', 'sem_classificacao', 'status_retorno', 'caixa_geral', 'sem_dono'].join(';')];
   for (const x of c.dias) { const a = c.porDia.get(x), f = c.fotos.get(x); linhasCSV.push(['dia', x, '', a?.recebidas, a?.concluidas, a?.concluidas_leve, a?.concluidas_moderada, a?.concluidas_complexa, a?.concluidas_sem_classificacao, '', f?.get('suporte-geral')?.total, f?.get('suporte-sem-dono')?.total].map(q).join(';')); }
   for (const p of d.pessoas) linhasCSV.push(['analista', p.dia, p.nome, '', p.total, p.leve, p.moderada, p.complexa, Math.max(0, p.total - p.leve - p.moderada - p.complexa), p.status_retorno, '', ''].map(q).join(';'));
   const blob = new Blob(['﻿' + linhasCSV.join('\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `caixa-suporte_${d.de}_${d.ate}${estado.demo ? '_exemplo' : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `caixa-suporte_${d.de}_${d.ate}${estado.hoje ? '_ao-vivo' : ''}${estado.demo ? '_exemplo' : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ---------- eventos ----------
+// dias = 0: "Hoje" (contagem de agora, não gravada). 1: ontem. N: os N dias até ontem.
 function definirPeriodo(dias) {
-  estado.ate = somarDias(hojeBR(), -1); estado.de = somarDias(estado.ate, -(dias - 1));
-  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.dias === dias)));
+  estado.hoje = dias === 0;
+  estado.ate = estado.hoje ? hojeBR() : somarDias(hojeBR(), -1);
+  estado.de = somarDias(estado.ate, -(Math.max(dias, 1) - 1));
+  document.querySelectorAll('.seg button[data-dias]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.dias === dias)));
 }
-document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { definirPeriodo(+b.dataset.dias); carregar(); }));
+document.querySelectorAll('.seg button[data-dias]').forEach((b) => b.addEventListener('click', () => { definirPeriodo(+b.dataset.dias); carregar(); }));
 // Um dia só: mesma data nos dois campos. Se ficarem invertidas, o outro campo acompanha a data escolhida.
 for (const id of ['de', 'ate']) $('#' + id).addEventListener('change', () => {
   let de = $('#de').value, ate = $('#ate').value; if (!de || !ate) return;
   if (de > ate) { if (id === 'de') ate = de; else de = ate; $('#de').value = de; $('#ate').value = ate; }
-  estado.de = de; estado.ate = ate; document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', 'false')); carregar();
+  estado.hoje = false; estado.de = de; estado.ate = ate; document.querySelectorAll('.seg button[data-dias]').forEach((b) => b.setAttribute('aria-pressed', 'false')); carregar();
 });
 $('#btn-atualizar').addEventListener('click', carregar);
 $('#btn-csv').addEventListener('click', baixarCSV);
