@@ -51,7 +51,7 @@ Cada item do menu é uma página separada, com endereço próprio (ex.: `/#equip
 | **Equipe** (`#equipe`) | Concluídas por analista (média por dia útil, participação, complexidade, retorno, caixa e premium atuais) e mapa de calor por dia. |
 | **Rotina** (`#rotina`) | Últimas execuções da coleta, com status e erros. |
 
-No topo de todas as páginas: período (7, 14, 30, 90 dias ou datas livres), **Atualizar** e **Baixar CSV** (exporta o período; separador `;`, abre no Excel).
+No topo de todas as páginas: período (Ontem, 7, 14, 30, 90 dias ou datas livres; para um dia só, use a mesma data nos dois campos), **Atualizar** e **Baixar CSV** (exporta o período; separador `;`, abre no Excel).
 
 Para ver o visual sem dados reais: abra `/?demo=1` ou clique em "Ver com dados de exemplo" (números inventados, marcados na tela).
 

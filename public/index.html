@@ -214,6 +214,7 @@ tr:last-child td { border-bottom: 0; }
       <div class="filtros">
         <span class="selo-demo" id="selo-demo" hidden>Dados de exemplo</span>
         <div class="seg" role="group" aria-label="Período">
+          <button data-dias="1" title="Só o dia de ontem">Ontem</button>
           <button data-dias="7">7 dias</button>
           <button data-dias="14">14 dias</button>
           <button data-dias="30" aria-pressed="true">30 dias</button>
@@ -429,7 +430,9 @@ function desenhar() {
   const d = estado.dados; const c = calcular(d);
   estado.calc = c;
   $('#de').value = d.de; $('#ate').value = d.ate;
-  $('#sub-periodo').textContent = `${longo(d.de)} a ${longo(d.ate)} · ${c.dias.length} dias · ${c.diasComDados.length} com dados`;
+  $('#sub-periodo').textContent = d.de === d.ate
+    ? `${SEMANA[diaSemana(d.de)]}, ${curto(d.de)} · 1 dia · ${c.diasComDados.length ? 'com dados' : 'sem dados gravados'}`
+    : `${longo(d.de)} a ${longo(d.ate)} · ${c.dias.length} dias · ${c.diasComDados.length} com dados`;
   kpis(d, c); classes(c); fluxo(d, c); caixas(c); evolucaoCaixa(c); equipe(c); calor(c); execucoes(d); tabelaDias(c);
 }
 
@@ -479,6 +482,11 @@ function linhas(el, { dias, series, sombraDe }) {
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const vals = series.flatMap((s) => s.valores).filter((v) => v != null);
   if (!vals.length) { el.innerHTML = '<div class="vazio">Sem dados no período.</div>'; return; }
+  if (dias.length === 1) { // um dia só: barras com o valor de cada série
+    const mx = Math.max(...vals, 1);
+    el.innerHTML = `<div style="padding:8px 0">${series.map((se) => `<div class="pilha-linha"><span>${esc(se.nome)}</span><div class="pilha" style="background:transparent"><div style="width:${((se.valores[0] || 0) / mx) * 100}%;background:var(${se.cor});border-radius:6px" data-tip="${longo(dias[0])}|${esc(se.nome)}|${se.valores[0] ?? ''}"></div></div><span class="num" style="text-align:right;font-weight:600">${fmt(se.valores[0])}</span></div>`).join('')}</div>`;
+    return;
+  }
   const max = niceMax(Math.max(...vals, 1));
   const x = (i) => m.l + (dias.length === 1 ? iw / 2 : (i / (dias.length - 1)) * iw);
   const y = (v) => m.t + ih - (v / max) * ih;
@@ -607,8 +615,10 @@ function definirPeriodo(dias) {
   document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.dias === dias)));
 }
 document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { definirPeriodo(+b.dataset.dias); carregar(); }));
+// Um dia só: mesma data nos dois campos. Se ficarem invertidas, o outro campo acompanha a data escolhida.
 for (const id of ['de', 'ate']) $('#' + id).addEventListener('change', () => {
-  const de = $('#de').value, ate = $('#ate').value; if (!de || !ate || de > ate) return;
+  let de = $('#de').value, ate = $('#ate').value; if (!de || !ate) return;
+  if (de > ate) { if (id === 'de') ate = de; else de = ate; $('#de').value = de; $('#ate').value = ate; }
   estado.de = de; estado.ate = ate; document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', 'false')); carregar();
 });
 $('#btn-atualizar').addEventListener('click', carregar);
@@ -631,6 +641,7 @@ function abrirPagina() {
 addEventListener('hashchange', abrirPagina);
 abrirPagina();
 
+$('#de').max = $('#ate').max = somarDias(hojeBR(), -1); // o último dia gravado é ontem
 definirPeriodo(30);
 estado.demo = new URLSearchParams(location.search).has('demo');
 carregar();
