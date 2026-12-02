@@ -105,14 +105,6 @@ section { scroll-margin-top: 16px; }
 .delta { font-weight: 600; }
 
 /* análise */
-.analise { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.analise li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); }
-.analise li svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
-.analise li.alerta { background: var(--warn-bg); }
-.analise li.alerta svg { color: var(--warn); }
-.analise li.ok svg { color: var(--ok); }
-.analise li.info svg { color: var(--text-2); }
-.analise b { font-weight: 600; }
 .aviso { font-size: 12px; color: var(--text-3); margin: 10px 0 0; }
 
 /* gráficos */
@@ -235,12 +227,7 @@ tr:last-child td { border-bottom: 0; }
 
     <section class="grade pagina" data-pagina="resumo" hidden>
       <div class="c12"><div class="kpis" id="kpis"></div></div>
-      <div class="card c7">
-        <div class="card-cab"><div><h2>Análise do período</h2><p>Leitura automática dos números gravados</p></div></div>
-        <ul class="analise" id="analise"></ul>
-        <p class="aviso">Gerada por regras simples a partir dos dados. Serve de ponto de partida: confira o contexto (férias, feriados, mudanças de etiqueta) antes de tirar conclusões ou dar feedback.</p>
-      </div>
-      <div class="card c5">
+      <div class="card c12">
         <div class="card-cab"><div><h2>Complexidade</h2><p>Conversas por classificação no período</p></div></div>
         <div class="legenda" id="leg-classe"></div>
         <div id="classes"></div>
@@ -443,7 +430,7 @@ function desenhar() {
   estado.calc = c;
   $('#de').value = d.de; $('#ate').value = d.ate;
   $('#sub-periodo').textContent = `${longo(d.de)} a ${longo(d.ate)} · ${c.dias.length} dias · ${c.diasComDados.length} com dados`;
-  kpis(d, c); analise(d, c); classes(c); fluxo(d, c); caixas(c); evolucaoCaixa(c); equipe(c); calor(c); execucoes(d); tabelaDias(c);
+  kpis(d, c); classes(c); fluxo(d, c); caixas(c); evolucaoCaixa(c); equipe(c); calor(c); execucoes(d); tabelaDias(c);
 }
 
 function kpis(d, c) {
@@ -460,58 +447,6 @@ function kpis(d, c) {
     tile('Concluídas', fmt(c.conc), c.uteis.length ? `${fmt1(c.conc / c.uteis.length)} por dia útil` : 'conversas'),
     tile('Vazão', pct(c.conc, c.rec), `<span class="delta">${sinal(saldo)}</span> concluídas − recebidas`),
   ].join('');
-}
-
-function analise(d, c) {
-  const itens = [];
-  const add = (tipo, html) => itens.push(`<li class="${tipo}">${ICON[tipo === 'alerta' ? 'alerta' : tipo]}<span>${html}</span></li>`);
-  if (!c.diasComDados.length) { $('#analise').innerHTML = '<li class="info">' + ICON.info + '<span>Ainda não há dados gravados neste período. A rotina grava um dia por vez, a partir do dia em que começou a rodar.</span></li>'; return; }
-  // vazão
-  if (c.rec) {
-    const v = c.conc / c.rec;
-    if (v >= 1) add('ok', `A equipe concluiu <b>${fmt(c.conc)}</b> conversas e recebeu <b>${fmt(c.rec)}</b>: vazão de <b>${pct(c.conc, c.rec)}</b>. Saiu mais do que entrou.`);
-    else add(v < 0.9 ? 'alerta' : 'info', `Entraram <b>${fmt(c.rec)}</b> conversas e foram concluídas <b>${fmt(c.conc)}</b> (vazão de <b>${pct(c.conc, c.rec)}</b>). Diferença de <b>${fmt(c.rec - c.conc)}</b> no período.`);
-  }
-  // caixa
-  const g1 = c.ultimaFoto?.get('suporte-geral'), g0 = c.primeiraFoto?.get('suporte-geral');
-  if (g1 && g0 && c.diasFoto.length > 1) {
-    const dlt = g1.total - g0.total, p = g0.total ? Math.round((dlt / g0.total) * 100) : 0;
-    add(dlt > 0 ? 'alerta' : 'ok', `A caixa geral foi de <b>${fmt(g0.total)}</b> (${curto(c.diasFoto[0])}) para <b>${fmt(g1.total)}</b> mensagens (${curto(c.diasFoto.at(-1))}): ${dlt > 0 ? 'aumento' : dlt < 0 ? 'queda' : 'estável'}${dlt ? ` de <b>${Math.abs(p)}%</b>` : ''}.`);
-  }
-  const sd = c.ultimaFoto?.get('suporte-sem-dono'), ct = c.ultimaFoto?.get('suporte-contato');
-  if (sd) add(sd.total > 0 ? 'info' : 'ok', `Na última foto havia <b>${fmt(sd.total)}</b> mensagens sem dono${ct ? `, das quais <b>${fmt(ct.total)}</b> vieram do contato@cr2.co` : ''}.${sd.complexa ? ` <b>${fmt(sd.complexa)}</b> classificadas como complexas.` : ''}`);
-  // pico
-  const comRec = d.analise.filter((a) => a.recebidas != null);
-  if (comRec.length > 2) {
-    const pico = comRec.reduce((m, a) => (a.recebidas > m.recebidas ? a : m));
-    const uteisRec = comRec.filter((a) => !fimDeSemana(a.dia));
-    const mediaU = uteisRec.length ? soma(uteisRec, (a) => a.recebidas) / uteisRec.length : 0;
-    add('info', `Dia com mais entradas: <b>${SEMANA[diaSemana(pico.dia)]}, ${curto(pico.dia)}</b>, com <b>${fmt(pico.recebidas)}</b> conversas${mediaU ? ` (a média dos dias úteis foi ${fmt1(mediaU)})` : ''}.`);
-  }
-  // equipe
-  const ativos = c.equipe.filter((e) => e.total > 0).sort((a, b) => b.total - a.total);
-  if (ativos.length) {
-    const top3 = ativos.slice(0, 3);
-    add('info', `Maiores volumes de conclusão: ${top3.map((e) => `<b>${esc(e.nome)}</b> (${fmt(e.total)}, ${Math.round(e.part * 100)}%)`).join(', ')}. Volume não mede esforço sozinho: compare junto com a complexidade na tabela da equipe.`);
-  }
-  const zerados = c.equipe.filter((e) => e.total === 0);
-  if (zerados.length && c.uteis.length >= 3) add('alerta', `Sem conclusões registradas no período: <b>${zerados.map((e) => esc(e.nome)).join(', ')}</b>. Pode ser férias, outra função ou etiqueta diferente; vale confirmar a lista de responsáveis.`);
-  // classificação
-  const tr = c.classeRec, totR = tr.leve + tr.moderada + tr.complexa + tr.sem;
-  if (totR) {
-    const ps = tr.sem / totR;
-    if (ps > 0.25) add('alerta', `<b>${Math.round(ps * 100)}%</b> das conversas recebidas estão sem classificação. Isso enfraquece a leitura por complexidade.`);
-    add('info', `Perfil das entradas: <b>${pct(tr.leve, totR)}</b> leves, <b>${pct(tr.moderada, totR)}</b> moderadas e <b>${pct(tr.complexa, totR)}</b> complexas.`);
-  }
-  // retorno
-  const ret = soma(c.equipe, (e) => e.status_retorno);
-  if (c.concEquipe && ret) add('info', `<b>${fmt(ret)}</b> conclusões (${pct(ret, c.concEquipe)}) foram por <i>status-retorno</i>, ou seja, aguardando resposta do cliente.`);
-  // rotina
-  const faltando = c.dias.filter((x) => !c.porDia.has(x) && x < d.hoje);
-  const falhas = d.execucoes.filter((e) => e.ok === false && e.dia >= d.de && e.dia <= d.ate);
-  if (faltando.length || falhas.length) add('alerta', `Qualidade dos dados: ${faltando.length ? `<b>${faltando.length}</b> dia(s) sem registro` : ''}${faltando.length && falhas.length ? ' e ' : ''}${falhas.length ? `<b>${falhas.length}</b> execução(ões) com erro` : ''}. Veja a seção Rotina; dias com até 6 dias de atraso ainda podem ser reprocessados.`);
-  else add('ok', 'A rotina gravou todos os dias do período sem erros.');
-  $('#analise').innerHTML = itens.join('');
 }
 
 const CLASSES = [['leve', 'Leve', '--c-leve'], ['moderada', 'Moderada', '--c-mod'], ['complexa', 'Complexa', '--c-comp'], ['sem', 'Sem classificação', '--c-sem']];
