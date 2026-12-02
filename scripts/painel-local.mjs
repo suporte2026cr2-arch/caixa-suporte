@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import dados from '../api/dados.js';
+import agora from '../api/agora.js';
 
 const PORTA = Number(process.env.PORTA) || 3000;
 const PUBLIC = join(import.meta.dirname, '..', 'public');
@@ -11,11 +12,12 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/api/dados') {
+  const rotas = { '/api/dados': dados, '/api/agora': agora };
+  if (rotas[url.pathname]) {
     // Imita o req/res da Vercel.
     res.status = (c) => { res.statusCode = c; return res; };
     res.json = (o) => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(o)); return res; };
-    return dados(req, res);
+    return rotas[url.pathname](req, res);
   }
   const caminho = normalize(join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));
   if (!caminho.startsWith(PUBLIC)) { res.statusCode = 403; return res.end(); }

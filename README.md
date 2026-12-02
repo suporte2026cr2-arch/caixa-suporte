@@ -47,11 +47,13 @@ Cada item do menu é uma página separada, com endereço próprio (ex.: `/#equip
 |---|---|
 | **Resumo** (`#resumo`) | Caixa agora, sem dono, recebidas, concluídas e vazão (concluídas ÷ recebidas) no período, mais a complexidade (leve, moderada, complexa, sem classificação) das recebidas e concluídas. |
 | **Fluxo diário** (`#fluxo`) | Recebidas × concluídas por dia e a tabela por dia. Os últimos 7 dias ficam sombreados porque as recebidas ainda podem crescer. |
-| **Caixa** (`#caixa`) | Foto mais recente por card e evolução do suporte geral e do sem dono. |
+| **Caixa** (`#caixa`) | Foto gravada por card e evolução do suporte geral e do sem dono. O botão **Atualizar contagem de hoje** mostra a caixa de agora e as recebidas e concluídas de hoje até o momento (veja abaixo). |
 | **Equipe** (`#equipe`) | Concluídas por analista (média por dia útil, participação, complexidade, retorno, caixa e premium atuais) e mapa de calor por dia. |
 | **Rotina** (`#rotina`) | Últimas execuções da coleta, com status e erros. |
 
 No topo de todas as páginas: período (Ontem, 7, 14, 30, 90 dias ou datas livres; para um dia só, use a mesma data nos dois campos), **Atualizar** e **Baixar CSV** (exporta o período; separador `;`, abre no Excel).
+
+**Contagem de agora** (`/api/agora`): conta direto no Gmail na hora em que você clica e **não grava nada**. O número que fica guardado é sempre o da coleta da meia-noite. Vem em duas partes: a caixa e as recebidas de hoje em ~5 s (`?parte=caixa`), as concluídas de hoje em ~2 min (`?parte=concluidas`, porque lê o histórico de etiquetas do Gmail). Cada clique gasta cota da Gmail API; evite clicar várias vezes seguidas.
 
 Para ver o visual sem dados reais: abra `/?demo=1` ou clique em "Ver com dados de exemplo" (números inventados, marcados na tela).
 

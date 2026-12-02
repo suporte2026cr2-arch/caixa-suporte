@@ -1,30 +1,18 @@
 // Dados do painel (public/index.html). Só leitura, protegido por senha (DASH_SENHA).
 //   GET /api/dados?de=2026-11-01&ate=2026-11-30   com   Authorization: Bearer <DASH_SENHA>
 // Devolve só números e etiquetas, como estão no Supabase. Nada de assunto, texto ou remetente.
-import { timingSafeEqual } from 'node:crypto';
 import { select } from '../lib/supabase.js';
 import { hojeBR, somarDias } from '../lib/coleta.js';
+import { conferirSenha } from '../lib/senha.js';
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DIAS = 400;
-
-function senhaConfere(recebida, certa) {
-  const a = Buffer.from(String(recebida));
-  const b = Buffer.from(String(certa));
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 const diasEntre = (de, ate) => Math.round((new Date(`${ate}T12:00:00Z`) - new Date(`${de}T12:00:00Z`)) / 86400_000) + 1;
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const senha = process.env.DASH_SENHA;
-  if (!senha) return res.status(500).json({ erro: 'Falta a variável DASH_SENHA na Vercel.' });
-  const auth = req.headers.authorization || '';
-  if (!auth.startsWith('Bearer ') || !senhaConfere(auth.slice(7), senha)) {
-    await new Promise((r) => setTimeout(r, 800)); // freia tentativas de adivinhar a senha
-    return res.status(401).json({ erro: 'Senha incorreta.' });
-  }
+  if (!(await conferirSenha(req, res))) return;
 
   const params = new URL(req.url, 'http://localhost').searchParams;
   const hoje = hojeBR();

@@ -11,6 +11,9 @@
     },
     "api/dados.js": {
       "maxDuration": 30
+    },
+    "api/agora.js": {
+      "maxDuration": 300
     }
   },
   "outputDirectory": "public"
