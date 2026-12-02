@@ -33,22 +33,31 @@ Só números e etiquetas são guardados. Nenhum assunto, texto ou remetente de e
    - Confirme com quem administra o Google Workspace se esse acesso é permitido.
 3. **Refresh token:** `npm run token`, abra o link e entre com a **conta do suporte**. Copie o token para o `.env`.
 4. **Teste local:** `npm run teste` (calcula ontem e mostra na tela, sem gravar). Depois `npm run rodar` para gravar.
-5. **Vercel:** importe o repositório e cadastre as variáveis do `.env.example` em Settings > Environment Variables (incluindo `CRON_SECRET`). O cron é criado a partir do `vercel.json` no deploy de produção.
+5. **Vercel:** importe o repositório `suporte2026cr2-arch/caixa-suporte` e cadastre as variáveis do `.env.example` em Settings > Environment Variables (incluindo `CRON_SECRET` e `DASH_SENHA`). O cron é criado a partir do `vercel.json` no deploy de produção.
+
+O código fica em dois repositórios: `origin` (pessoal) e `trabalho` (`suporte2026cr2-arch`, ligado à Vercel). Para publicar: `git push trabalho main`.
 
 ## Painel de análise
 
-A página `public/index.html` (raiz do site na Vercel) mostra os números gravados. Ela lê a rota `/api/dados`, que é só de leitura e pede a senha `DASH_SENHA`.
+A página `public/index.html` (raiz do site na Vercel) mostra os números gravados. Ela lê a rota `/api/dados`, que é só de leitura e pede a senha `DASH_SENHA`. Visual em preto e branco, com modo claro e escuro conforme o sistema.
 
-- **Resumo:** caixa agora, sem dono, recebidas, concluídas e vazão (concluídas ÷ recebidas) no período.
-- **Análise do período:** leitura automática por regras simples (saldo, evolução da caixa, dia de pico, equipe, classificação, falhas da rotina). É um ponto de partida: confira o contexto antes de decidir.
-- **Fluxo diário:** recebidas × concluídas por dia. Os últimos 7 dias ficam sombreados porque as recebidas ainda podem crescer.
-- **Caixa:** foto mais recente por card e evolução do suporte geral e do sem dono.
-- **Equipe:** concluídas por analista (com média por dia útil, complexidade, retorno, caixa e premium atuais) e mapa de calor por dia.
-- **Rotina:** últimas execuções e tabela por dia. O botão **Baixar CSV** exporta o período (separador `;`, abre no Excel).
+Cada item do menu é uma página separada, com endereço próprio (ex.: `/#equipe`):
+
+| Página | O que mostra |
+|---|---|
+| **Resumo** (`#resumo`) | Caixa agora, sem dono, recebidas, concluídas e vazão (concluídas ÷ recebidas) no período, mais a complexidade (leve, moderada, complexa, sem classificação) das recebidas e concluídas. |
+| **Fluxo diário** (`#fluxo`) | Recebidas × concluídas por dia e a tabela por dia. Os últimos 7 dias ficam sombreados porque as recebidas ainda podem crescer. |
+| **Caixa** (`#caixa`) | Foto mais recente por card e evolução do suporte geral e do sem dono. |
+| **Equipe** (`#equipe`) | Concluídas por analista (média por dia útil, participação, complexidade, retorno, caixa e premium atuais) e mapa de calor por dia. |
+| **Rotina** (`#rotina`) | Últimas execuções da coleta, com status e erros. |
+
+No topo de todas as páginas: período (7, 14, 30, 90 dias ou datas livres), **Atualizar** e **Baixar CSV** (exporta o período; separador `;`, abre no Excel).
 
 Para ver o visual sem dados reais: abra `/?demo=1` ou clique em "Ver com dados de exemplo" (números inventados, marcados na tela).
 
-Configuração: cadastre `DASH_SENHA` na Vercel (longa e aleatória) e compartilhe só com quem pode ver os números da equipe. A senha fica na aba do navegador até ela ser fechada.
+**Rodar no PC:** `npm run painel` e abra http://localhost:3000. Usa o `.env` (inclusive `DASH_SENHA`) e lê o mesmo Supabase.
+
+**Configuração:** cadastre `DASH_SENHA` na Vercel (longa e aleatória) e faça um Redeploy, porque variáveis novas só valem no deploy seguinte. Compartilhe a senha só com quem pode ver os números da equipe. Ela fica guardada na aba do navegador até a aba ser fechada.
 
 ## Reprocessar um dia
 
