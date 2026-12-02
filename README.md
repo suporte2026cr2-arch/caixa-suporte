@@ -39,7 +39,7 @@ O código fica em dois repositórios: `origin` (pessoal) e `trabalho` (`suporte2
 
 ## Painel de análise
 
-A página `public/index.html` (raiz do site na Vercel) mostra os números gravados. Ela lê a rota `/api/dados`, que é só de leitura e pede a senha `DASH_SENHA`. Visual em preto e branco, com cores só nos gráficos (azul = recebidas, verde-água = concluídas, violeta = complexidade, âmbar = sem dono), e modo claro e escuro conforme o sistema.
+A página `public/index.html` (raiz do site na Vercel) mostra os números gravados. Ela lê a rota `/api/dados`, que é só de leitura e pede a senha `DASH_SENHA`. Visual em preto e branco, com cores só nos gráficos (azul = recebidas, verde-água = concluídas, complexidade em azul claro (leve), verde (moderada) e vermelho (complexa), âmbar = sem dono), e modo claro e escuro conforme o sistema.
 
 Cada item do menu é uma página separada, com endereço próprio (ex.: `/#equipe`):
 
