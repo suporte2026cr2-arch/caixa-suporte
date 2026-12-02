@@ -11,55 +11,43 @@
 <style>
 :root {
   color-scheme: light;
-  --bg: #f3f7fa;
-  --surface: #ffffff;
-  --surface-2: #f7fafc;
-  --border: #e2e8ef;
-  --grid: #edf1f5;
-  --text: #111827;
-  --text-2: #4b5563;
-  --text-3: #6b7280;
-  --title: #0b2e4a;
-  --brand: #0064ab;
-  --cta: #f97316;
-  --side: #0b2e4a;
-  --side-text: #c9d8e6;
-  /* séries (validadas: CVD e contraste) */
-  --s-receb: #0064ab;
-  --s-concl: #00a888;
-  /* classificação: sequencial (leve -> complexa) + neutro */
-  --c-leve: #a9d0f0;
-  --c-mod: #4b93cf;
-  --c-comp: #0b4f86;
-  --c-sem: #c9d1d9;
-  /* estado */
-  --ok: #0a7a3d; --ok-bg: #e6f4ec;
-  --warn: #9a5b00; --warn-bg: #fff4e0;
-  --bad: #b42318; --bad-bg: #fdecea;
-  --info-bg: #e8f1fa;
-  --shade: rgba(0, 100, 171, .06);
+  --bg: #fafafa; --surface: #ffffff; --surface-2: #f5f5f5; --border: #e5e5e5; --grid: #efefef;
+  --text: #0a0a0a; --text-2: #404040; --text-3: #737373; --title: #0a0a0a;
+  --brand: #0a0a0a; --on-brand: #ffffff; --cta: #f97316;
+  --side: #0a0a0a; --side-text: #a3a3a3;
+  /* séries: preto + azul CR2 */
+  --s-receb: #0a0a0a; --s-concl: #0064ab;
+  /* classificação: escala de cinza (leve -> complexa) + hachurado para sem classificação */
+  --c-leve: #c8c8c8; --c-mod: #7a7a7a; --c-comp: #1a1a1a;
+  --c-sem: repeating-linear-gradient(45deg, #a3a3a3 0 2px, #ededed 2px 5px);
+  --ok: #0a7a3d; --ok-bg: #e9f5ee; --warn: #8a5300; --warn-bg: #fdf3e1; --bad: #b42318; --bad-bg: #fdecea;
+  --shade: rgba(0, 0, 0, .045);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0d1720; --surface: #13212d; --surface-2: #172836; --border: #24384a; --grid: #1c2e3d;
-    --text: #e8eef4; --text-2: #b4c2cf; --text-3: #8b9cad; --title: #e8eef4; --brand: #4ba3e8;
-    --side: #08121a; --side-text: #9fb3c5;
-    --s-receb: #4ba3e8; --s-concl: #00a888;
-    --c-leve: #1d4f7a; --c-mod: #3b86c8; --c-comp: #9cc9f0; --c-sem: #3a4a58;
+    --bg: #0a0a0a; --surface: #141414; --surface-2: #1c1c1c; --border: #2a2a2a; --grid: #202020;
+    --text: #fafafa; --text-2: #c4c4c4; --text-3: #8f8f8f; --title: #fafafa;
+    --brand: #fafafa; --on-brand: #0a0a0a;
+    --side: #000000; --side-text: #8f8f8f;
+    --s-receb: #fafafa; --s-concl: #4ba3e8;
+    --c-leve: #4a4a4a; --c-mod: #8f8f8f; --c-comp: #f0f0f0;
+    --c-sem: repeating-linear-gradient(45deg, #6b6b6b 0 2px, #262626 2px 5px);
     --ok: #5fd08f; --ok-bg: #12301f; --warn: #f0b450; --warn-bg: #33270f; --bad: #f08a80; --bad-bg: #3a1714;
-    --info-bg: #142c40; --shade: rgba(75, 163, 232, .08);
+    --shade: rgba(255, 255, 255, .05);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d1720; --surface: #13212d; --surface-2: #172836; --border: #24384a; --grid: #1c2e3d;
-  --text: #e8eef4; --text-2: #b4c2cf; --text-3: #8b9cad; --title: #e8eef4; --brand: #4ba3e8;
-  --side: #08121a; --side-text: #9fb3c5;
-  --s-receb: #4ba3e8; --s-concl: #00a888;
-  --c-leve: #1d4f7a; --c-mod: #3b86c8; --c-comp: #9cc9f0; --c-sem: #3a4a58;
+  --bg: #0a0a0a; --surface: #141414; --surface-2: #1c1c1c; --border: #2a2a2a; --grid: #202020;
+  --text: #fafafa; --text-2: #c4c4c4; --text-3: #8f8f8f; --title: #fafafa;
+  --brand: #fafafa; --on-brand: #0a0a0a;
+  --side: #000000; --side-text: #8f8f8f;
+  --s-receb: #fafafa; --s-concl: #4ba3e8;
+  --c-leve: #4a4a4a; --c-mod: #8f8f8f; --c-comp: #f0f0f0;
+  --c-sem: repeating-linear-gradient(45deg, #6b6b6b 0 2px, #262626 2px 5px);
   --ok: #5fd08f; --ok-bg: #12301f; --warn: #f0b450; --warn-bg: #33270f; --bad: #f08a80; --bad-bg: #3a1714;
-  --info-bg: #142c40; --shade: rgba(75, 163, 232, .08);
+  --shade: rgba(255, 255, 255, .05);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -76,7 +64,7 @@ button, input, select { font: inherit; color: inherit; }
 .app { display: flex; min-height: 100vh; }
 aside { width: 220px; background: var(--side); color: var(--side-text); padding: 20px 14px; position: sticky; top: 0; height: 100vh; flex-shrink: 0; display: flex; flex-direction: column; gap: 24px; }
 .marca { display: flex; align-items: center; gap: 10px; color: #fff; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 15px; line-height: 1.2; }
-.marca .logo { width: 34px; height: 34px; border-radius: 9px; background: #0064ab; display: grid; place-items: center; font-size: 13px; }
+.marca .logo { width: 34px; height: 34px; border-radius: 9px; background: #fff; color: #0a0a0a; display: grid; place-items: center; font-size: 13px; }
 .marca small { display: block; font-family: Inter, sans-serif; font-weight: 500; font-size: 11px; color: var(--side-text); }
 nav { display: flex; flex-direction: column; gap: 2px; }
 nav a { color: var(--side-text); text-decoration: none; padding: 8px 10px; border-radius: 8px; display: flex; gap: 10px; align-items: center; font-weight: 500; }
@@ -89,7 +77,7 @@ main { flex: 1; min-width: 0; padding: 20px 28px 48px; }
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
 .seg button { border: 0; background: none; padding: 5px 11px; border-radius: 7px; cursor: pointer; color: var(--text-2); font-weight: 500; font-size: 13px; }
-.seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.seg button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
 .datas { display: inline-flex; gap: 6px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px 8px; font-size: 13px; }
 .datas input { border: 0; background: none; padding: 3px 0; }
 .btn { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 6px 12px; cursor: pointer; font-weight: 500; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
@@ -122,7 +110,7 @@ section { scroll-margin-top: 16px; }
 .analise li.alerta { background: var(--warn-bg); }
 .analise li.alerta svg { color: var(--warn); }
 .analise li.ok svg { color: var(--ok); }
-.analise li.info svg { color: var(--brand); }
+.analise li.info svg { color: var(--text-2); }
 .analise b { font-weight: 600; }
 .aviso { font-size: 12px; color: var(--text-3); margin: 10px 0 0; }
 
@@ -134,7 +122,7 @@ section { scroll-margin-top: 16px; }
 .grafico { position: relative; width: 100%; }
 .grafico svg { display: block; width: 100%; overflow: visible; }
 .eixo text { fill: var(--text-3); font-size: 11px; font-family: Inter, sans-serif; }
-.tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 24px rgba(11,46,74,.14); border-radius: 10px; padding: 8px 10px; font-size: 12px; min-width: 150px; display: none; }
+.tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 24px rgba(0,0,0,.16); border-radius: 10px; padding: 8px 10px; font-size: 12px; min-width: 150px; display: none; }
 .tip .t { font-weight: 600; margin-bottom: 4px; color: var(--title); }
 .tip .l { display: flex; justify-content: space-between; gap: 14px; }
 .tip .l span { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
@@ -182,7 +170,7 @@ tr:last-child td { border-bottom: 0; }
 .login form { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
 .login input { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
 .login .erro { color: var(--bad); font-size: 13px; min-height: 1em; margin: 0; }
-.login .link { background: none; border: 0; color: var(--brand); cursor: pointer; padding: 0; font-size: 13px; text-decoration: underline; }
+.login .link { background: none; border: 0; color: var(--text-2); cursor: pointer; padding: 0; font-size: 13px; text-decoration: underline; }
 .vazio { padding: 30px; text-align: center; color: var(--text-3); }
 .carregando { opacity: .55; transition: opacity .2s; }
 
@@ -202,7 +190,7 @@ tr:last-child td { border-bottom: 0; }
 
 <div class="login" id="login" hidden>
   <form id="form-login">
-    <div class="marca" style="color:var(--title)"><div class="logo" style="color:#fff">CR2</div><div>Caixa do Suporte<small style="color:var(--text-3)">Painel de análise</small></div></div>
+    <div class="marca" style="color:var(--title)"><div class="logo" style="background:var(--text);color:var(--bg)">CR2</div><div>Caixa do Suporte<small style="color:var(--text-3)">Painel de análise</small></div></div>
     <label for="senha" class="small muted">Senha do painel</label>
     <input id="senha" type="password" autocomplete="current-password" required>
     <p class="erro" id="login-erro" role="alert"></p>
@@ -644,7 +632,7 @@ function calor(c) {
   const ativos = c.equipe.filter((e) => e.total > 0 || e.dias.size).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!ativos.length) { $('#calor').innerHTML = '<div class="vazio">Sem dados no período.</div>'; return; }
   const max = Math.max(1, ...ativos.flatMap((e) => [...e.dias.values()]));
-  const cor = (v) => { if (v == null) return 'background:transparent;border:1px dashed var(--grid)'; if (!v) return 'background:var(--surface-2)'; const f = 0.15 + 0.85 * (v / max); return `background:color-mix(in srgb, var(--brand) ${Math.round(f * 100)}%, var(--surface));color:${f > 0.55 ? '#fff' : 'var(--text)'}`; };
+  const cor = (v) => { if (v == null) return 'background:transparent;border:1px dashed var(--grid)'; if (!v) return 'background:var(--surface-2)'; const f = 0.15 + 0.85 * (v / max); return `background:color-mix(in srgb, var(--brand) ${Math.round(f * 100)}%, var(--surface));color:${f > 0.55 ? 'var(--on-brand)' : 'var(--text)'}`; };
   $('#calor').innerHTML = `<table><thead><tr><th></th>${c.dias.map((d) => `<th style="${fimDeSemana(d) ? 'color:var(--brand);font-weight:700' : ''}" title="${longo(d)}">${d.slice(8)}</th>`).join('')}</tr></thead><tbody>` +
     ativos.map((e) => `<tr><td class="nome">${esc(e.nome)}</td>${c.dias.map((d) => { const v = c.porDia.has(d) ? (e.dias.get(d) ?? 0) : null; return `<td style="${cor(v)}" data-tip="${esc(e.nome)} · ${longo(d)}|Concluídas|${v ?? ''}">${v ? v : ''}</td>`; }).join('')}</tr>`).join('') + '</tbody></table>';
 }
