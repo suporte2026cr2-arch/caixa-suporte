@@ -3,6 +3,10 @@
     {
       "path": "/api/coletar",
       "schedule": "5 3 * * *"
+    },
+    {
+      "path": "/api/coletar?etapa=entradas",
+      "schedule": "35 3 * * *"
     }
   ],
   "functions": {
@@ -14,6 +18,9 @@
     },
     "api/agora.js": {
       "maxDuration": 300
+    },
+    "api/check.js": {
+      "maxDuration": 30
     }
   },
   "outputDirectory": "public"

@@ -4,11 +4,11 @@ Rotina diária que guarda no Supabase os números da caixa do suporte no Gmail: 
 
 É uma cópia separada da lógica da extensão em `Automação - Publicar/extensao/emails` (`caixas.js`, `analise.js`, `gmail.js`). A extensão continua funcionando igual. **Se uma regra mudar lá, mude aqui também.**
 
-Só números e etiquetas são guardados. Nenhum assunto, texto ou remetente de e-mail.
+Só números, etiquetas, ids do Gmail e horários são guardados. Nenhum assunto, texto ou remetente de e-mail.
 
 ## Como funciona
 
-- A Vercel chama `/api/coletar` todo dia às 03:05 UTC (00:05 em Brasília). No plano gratuito, o horário pode variar dentro da hora.
+- A Vercel chama `/api/coletar` todo dia às 03:05 UTC (00:05 em Brasília) e `/api/coletar?etapa=entradas` às 03:35 UTC (00:35, Check). No plano gratuito, o horário pode variar dentro da hora.
 - A rotina lê o Gmail da conta do suporte com acesso **só de leitura** e grava:
 
 | Tabela | O que guarda |
@@ -17,6 +17,8 @@ Só números e etiquetas são guardados. Nenhum assunto, texto ou remetente de e
 | `analise_diaria` | Recebidas (pela chegada na caixa) e concluídas (pelo dia em que a etiqueta foi posta), total e por classificação. |
 | `concluidas_pessoa` | Concluídas por analista: total, por classificação e por tipo de conclusão. |
 | `responsaveis` | Lista de analistas (copie da tela Caixas de entrada). |
+| `entradas_suporte` | Check: para cada e-mail recebido que entrou no suporte, a chegada e a faixa estimada de entrada na etiqueta (ids do Gmail e horários). Gravada às 00:35. |
+| `contagem_agora` | Prévia de hoje (botão Hoje do painel). Apagada pela coleta da meia-noite. |
 | `execucoes` | Registro de cada execução e dos erros. |
 
 - **Recebidas são recalculadas por 7 dias** a cada execução, porque crescem quando e-mails de dias anteriores ganham a etiqueta suporte.
@@ -25,7 +27,7 @@ Só números e etiquetas são guardados. Nenhum assunto, texto ou remetente de e
 
 ## Configuração (uma vez)
 
-1. **Supabase:** crie o projeto e rode `supabase/schema.sql` no SQL Editor. Se o banco já existia antes da prévia de hoje, rode só `supabase/contagem_agora.sql`. Confira a lista de `responsaveis` com a da extensão.
+1. **Supabase:** crie o projeto e rode `supabase/schema.sql` no SQL Editor. Se o banco já existia, rode só os arquivos novos: `supabase/contagem_agora.sql` (prévia de hoje) e `supabase/entradas_suporte.sql` (Check). Confira a lista de `responsaveis` com a da extensão.
 2. **Google Cloud** (conta Google da CR2):
    - Ative a Gmail API.
    - Tela de consentimento OAuth: tipo **Interno** (Workspace). Com tipo "Externo" em modo de teste, o refresh token expira em 7 dias.
@@ -49,6 +51,7 @@ Cada item do menu é uma página separada, com endereço próprio (ex.: `/#equip
 | **Fluxo diário** (`#fluxo`) | Recebidas × concluídas por dia e a tabela por dia. Os últimos 7 dias ficam sombreados porque as recebidas ainda podem crescer. |
 | **Caixa** (`#caixa`) | Foto por card, separada em **Caixas do suporte** (geral, sem dono, contato@cr2.co) e **Analistas**, e evolução do suporte geral e do sem dono. **Contar de novo** mostra a caixa de agora e as recebidas e concluídas de hoje até o momento (veja abaixo). |
 | **Equipe** (`#equipe`) | Concluídas por analista (média por dia útil, participação, complexidade, retorno, caixa e premium atuais) e mapa de calor por dia. |
+| **Check** (`#check`) | Quando cada e-mail **chegou** e quando **entrou na etiqueta suporte**: tempo mediano e de 90% até a etiqueta, quantos levaram mais de 1 h, distribuição, resumo por dia e a lista de e-mails (só horários e link para abrir no Gmail; CSV próprio). Veja "Check" abaixo. |
 | **Rotina** (`#rotina`) | Últimas execuções da coleta, com status e erros. |
 
 No topo de todas as páginas: período (**Hoje**, Ontem, 7, 14, 30, 90 dias ou datas livres; **Hoje** mostra o painel inteiro com a contagem de agora, que não é gravada; para um dia só, use a mesma data nos dois campos), **Atualizar** e **Baixar CSV** (exporta o período; separador `;`, abre no Excel).
@@ -61,13 +64,22 @@ Para ver o visual sem dados reais: abra `/?demo=1` ou clique em "Ver com dados d
 
 **Configuração:** cadastre `DASH_SENHA` na Vercel (longa e aleatória) e faça um Redeploy, porque variáveis novas só valem no deploy seguinte. Compartilhe a senha só com quem pode ver os números da equipe. Ela fica guardada na aba do navegador até a aba ser fechada.
 
+## Check (chegada × entrada no suporte)
+
+- O Gmail guarda a hora exata da **chegada**, mas **não** a hora em que uma etiqueta é posta. O histórico só guarda a **ordem** das mudanças, e só por ~7 dias.
+- A entrada no suporte é **estimada** em `lib/entradas.js`: a etiqueta foi posta depois da última mensagem que chegou antes dela e antes da primeira que chegou depois. Na prática, a faixa tem poucos minutos (teste de 30/11: mediana 1,2 min, máximo 13 min). A página marca com "≈" as faixas maiores que 10 min.
+- Um registro por **e-mail recebido** (não por conversa), pelo dia em que **entrou no suporte**. Se o e-mail já chegou com a etiqueta (filtro do Gmail), a entrada é a própria chegada.
+- Gravado todo dia às **00:35** (segundo cron, `/api/coletar?etapa=entradas`), separado da coleta das 00:05 para não somar tempo nem disputar a cota do Gmail. Leva ~2 min.
+- Tabela `entradas_suporte`: só ids do Gmail e horários. Nada de assunto, texto ou remetente.
+- Para preencher dias anteriores (até 6 dias atrás): `npm run rodar -- 2026-11-30 --entradas` ou a chamada abaixo com `etapa=entradas`.
+
 ## Reprocessar um dia
 
 ```
 curl -H "Authorization: Bearer $CRON_SECRET" "https://SEU-PROJETO.vercel.app/api/coletar?dia=2026-11-30"
 ```
 
-Até 6 dias atrás. A foto da caixa só é tirada se vier `&caixa=1` (ela é sempre do momento atual).
+Para o Check: `?etapa=entradas&dia=2026-11-30`. Até 6 dias atrás. A foto da caixa só é tirada se vier `&caixa=1` (ela é sempre do momento atual).
 
 ## Segurança
 

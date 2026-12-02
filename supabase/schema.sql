@@ -109,3 +109,18 @@ create table if not exists contagem_agora (
 );
 
 alter table contagem_agora enable row level security;
+
+-- Check: chegada e entrada na etiqueta suporte de cada e-mail (só ids e horários). Veja supabase/entradas_suporte.sql.
+create table if not exists entradas_suporte (
+  message_id    text primary key,              -- id da mensagem no Gmail (um registro por e-mail recebido)
+  thread_id     text not null,                 -- id da conversa (para abrir no Gmail)
+  chegada       timestamptz not null,          -- hora exata em que chegou na caixa
+  entrada_min   timestamptz not null,          -- entrou no suporte depois disto...
+  entrada_max   timestamptz not null,          -- ...e antes disto
+  na_chegada    boolean not null,              -- já chegou com a etiqueta (filtro do Gmail)
+  dia_entrada   date not null,                 -- dia (Brasília) em que entrou no suporte
+  atualizado_em timestamptz not null default now()
+);
+create index if not exists entradas_suporte_dia on entradas_suporte (dia_entrada);
+
+alter table entradas_suporte enable row level security;

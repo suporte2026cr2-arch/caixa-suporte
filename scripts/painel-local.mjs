@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import dados from '../api/dados.js';
 import agora from '../api/agora.js';
+import check from '../api/check.js';
 
 const PORTA = Number(process.env.PORTA) || 3000;
 const PUBLIC = join(import.meta.dirname, '..', 'public');
@@ -12,7 +13,7 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  const rotas = { '/api/dados': dados, '/api/agora': agora };
+  const rotas = { '/api/dados': dados, '/api/agora': agora, '/api/check': check };
   if (rotas[url.pathname]) {
     // Imita o req/res da Vercel.
     res.status = (c) => { res.statusCode = c; return res; };

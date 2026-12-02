@@ -1,8 +1,11 @@
-// Rota chamada pelo Cron da Vercel todo dia às 03:05 UTC (00:05 em Brasília).
+// Rota chamada pelo Cron da Vercel todo dia (horário de Brasília):
+//   00:05  /api/coletar                  -> recebidas, concluídas e foto da caixa
+//   00:35  /api/coletar?etapa=entradas   -> Check: chegada e entrada na etiqueta suporte de cada e-mail
 // Também dá para chamar à mão (mesma senha):
 //   curl -H "Authorization: Bearer $CRON_SECRET" "https://SEU-PROJETO.vercel.app/api/coletar?dia=2026-11-30"
+//   curl -H "Authorization: Bearer $CRON_SECRET" "https://SEU-PROJETO.vercel.app/api/coletar?etapa=entradas&dia=2026-11-30"
 // Com ?dia= (reprocessar um dia), a foto da caixa só é tirada se vier também &caixa=1.
-import { coletar } from '../lib/coleta.js';
+import { coletar, coletarEntradas } from '../lib/coleta.js';
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -11,8 +14,12 @@ export default async function handler(req, res) {
   }
   const params = new URL(req.url, 'http://localhost').searchParams;
   const dia = params.get('dia') || undefined;
-  const caixa = !dia || params.get('caixa') === '1';
   try {
+    if (params.get('etapa') === 'entradas') {
+      const resumo = await coletarEntradas({ dia });
+      return res.status(resumo.erros.length ? 500 : 200).json({ dia: resumo.dia, erros: resumo.erros, entradas: resumo.entradas });
+    }
+    const caixa = !dia || params.get('caixa') === '1';
     const resumo = await coletar({ dia, caixa });
     return res.status(resumo.erros.length ? 500 : 200).json({
       dia: resumo.dia,

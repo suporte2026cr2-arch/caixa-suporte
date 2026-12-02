@@ -129,6 +129,9 @@ section { scroll-margin-top: 16px; }
 /* cards da caixa */
 .selo-aovivo { background: var(--ok-bg); color: var(--ok); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .selo-aovivo::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.link-gmail { color: var(--text-2); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.link-gmail:hover { color: var(--text); }
+select.btn { appearance: auto; }
 .btn:disabled { opacity: .6; cursor: progress; }
 .carregando-txt { font-size: 18px; color: var(--text-3); animation: pulsar 1.2s ease-in-out infinite; }
 @keyframes pulsar { 50% { opacity: .4; } }
@@ -209,6 +212,7 @@ tr:last-child td { border-bottom: 0; }
       <a href="#fluxo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg><span>Fluxo diário</span></a>
       <a href="#caixa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Caixa</span></a>
       <a href="#equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Equipe</span></a>
+      <a href="#check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Check</span></a>
       <a href="#rotina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span>Rotina</span></a>
     </nav>
     <div class="side-rodape">Só números e etiquetas. Nenhum assunto, texto ou remetente de e-mail é guardado.</div>
@@ -291,6 +295,29 @@ tr:last-child td { border-bottom: 0; }
         <div class="calor" id="calor"></div>
       </div>
     </section>
+    <section class="grade pagina" data-pagina="check" hidden>
+      <div class="c12" id="check-kpis"></div>
+      <div class="card c6">
+        <div class="card-cab"><div><h2>Tempo até entrar no suporte</h2><p>Da chegada do e-mail até a etiqueta suporte</p></div></div>
+        <div id="check-faixas"></div>
+      </div>
+      <div class="card c6">
+        <div class="card-cab"><div><h2>Por dia</h2><p>Pelo dia em que o e-mail entrou no suporte</p></div></div>
+        <div class="tabela-wrap" style="max-height:300px;overflow-y:auto"><table id="check-dias"></table></div>
+      </div>
+      <div class="card c12">
+        <div class="card-cab"><div><h2>E-mails</h2><p>Um por linha. Só horários e o link para abrir no Gmail: o painel não guarda assunto, texto nem remetente.</p></div>
+          <div class="filtros">
+            <select id="check-filtro" class="btn" aria-label="Filtrar"><option value="todos">Todos</option><option value="h1">Mais de 1 h até a etiqueta</option><option value="m15">Mais de 15 min</option><option value="chegada">Chegaram com a etiqueta</option></select>
+            <select id="check-ordem" class="btn" aria-label="Ordenar"><option value="atraso">Maior tempo primeiro</option><option value="recentes">Mais recentes primeiro</option></select>
+            <button class="btn" id="check-csv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>CSV do Check</button>
+          </div>
+        </div>
+        <div id="check-lista"></div>
+        <p class="aviso">O Gmail guarda a hora exata da chegada, mas não a hora em que a etiqueta foi posta. A entrada no suporte é estimada pela ordem do histórico do Gmail, entre a última mensagem que chegou antes e a primeira que chegou depois (em geral, uma faixa de poucos minutos). "≈" marca faixas maiores que 10 minutos.</p>
+      </div>
+    </section>
+
     <section class="grade pagina" data-pagina="rotina" hidden>
       <div class="card c12">
         <div class="card-cab"><div><h2>Últimas execuções</h2><p>Coleta diária na Vercel</p></div></div>
@@ -469,6 +496,7 @@ function desenhar() {
     : d.de === d.ate
     ? `${SEMANA[diaSemana(d.de)]}, ${curto(d.de)} · 1 dia · ${c.diasComDados.length ? 'com dados' : 'sem dados gravados'}`
     : `${longo(d.de)} a ${longo(d.ate)} · ${c.dias.length} dias · ${c.diasComDados.length} com dados`;
+  if (location.hash === '#check') carregarCheck();
   kpis(d, c); classes(c); fluxo(d, c); caixas(c); evolucaoCaixa(c); equipe(c); calor(c); execucoes(d); tabelaDias(c);
 }
 
@@ -771,7 +799,7 @@ function execucoes(d) {
   $('#t-exec').innerHTML = '<thead><tr><th>Quando</th><th>Dia coletado</th><th>Status</th><th class="n">Duração</th><th>Detalhe</th></tr></thead><tbody>' +
     (d.execucoes.length ? d.execucoes.slice(0, 12).map((e) => {
       const st = e.ok === true ? `<span class="pill ok">${ICON.v}OK</span>` : e.ok === false ? `<span class="pill bad">${ICON.x}Erro</span>` : `<span class="pill warn">${ICON.alerta}Sem fim</span>`;
-      const erros = e.resumo?.erros?.join('; ') || (e.resumo ? `${fmt(e.resumo.recebidas)} receb. · ${fmt(e.resumo.concluidas)} concl.` : '');
+      const erros = e.resumo?.erros?.join('; ') || (e.resumo?.etapa === 'entradas' ? `Check: ${fmt(e.resumo.entradas)} entradas` : e.resumo ? `${fmt(e.resumo.recebidas)} receb. · ${fmt(e.resumo.concluidas)} concl.` : '');
       return `<tr><td>${new Date(e.iniciado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${e.dia ? curto(e.dia) : '–'}</td><td>${st}</td><td class="n">${dur(e)}</td><td style="white-space:normal;max-width:260px" class="small">${esc(erros)}</td></tr>`;
     }).join('') : '<tr><td colspan="5" class="vazio">Nenhuma execução registrada.</td></tr>') + '</tbody>';
 }
@@ -780,6 +808,133 @@ function tabelaDias(c) {
   $('#t-dias').innerHTML = '<thead><tr><th>Dia</th><th class="n">Recebidas</th><th class="n">Concluídas</th><th class="n">Saldo</th><th class="n">Caixa geral</th><th class="n">Sem dono</th></tr></thead><tbody>' +
     [...c.dias].reverse().map((x) => { const a = c.porDia.get(x), f = c.fotos.get(x); const sal = a && a.recebidas != null && a.concluidas != null ? a.concluidas - a.recebidas : null;
       return `<tr><td>${longo(x)}</td><td class="n">${fmt(a?.recebidas)}</td><td class="n">${fmt(a?.concluidas)}</td><td class="n">${sal == null ? '–' : (sal > 0 ? '+' : '') + fmt(sal)}</td><td class="n">${fmt(f?.get('suporte-geral')?.total)}</td><td class="n">${fmt(f?.get('suporte-sem-dono')?.total)}</td></tr>`; }).join('') + '</tbody>';
+}
+
+// ---------- Check: chegada × entrada na etiqueta suporte ----------
+const MIN = 60_000;
+const dataHora = (iso) => { const d = new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString(); return `${d.slice(8, 10)}/${d.slice(5, 7)} ${d.slice(11, 16)}`; };
+const soHora = (iso) => new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString().slice(11, 16);
+function duracao(min) {
+  if (min < 1) return 'menos de 1 min';
+  if (min < 60) return `${Math.round(min)} min`;
+  if (min < 1440) { const h = Math.floor(min / 60), m = Math.round(min % 60); return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`; }
+  const d = Math.floor(min / 1440), h = Math.round((min % 1440) / 60); return h ? `${d} d ${h} h` : `${d} d`;
+}
+// Tempo até a etiqueta: meio da faixa estimada menos a chegada.
+function prepararEntradas(lista) {
+  return lista.map((e) => {
+    const ch = new Date(e.chegada).getTime(), a = new Date(e.entrada_min).getTime(), b = new Date(e.entrada_max).getTime();
+    return { ...e, atraso: Math.max(0, (a + b) / 2 - ch) / MIN, largura: (b - a) / MIN };
+  });
+}
+const FAIXAS_TEMPO = [
+  ['Já chegou com a etiqueta', (e) => e.na_chegada],
+  ['Até 15 min', (e) => !e.na_chegada && e.atraso <= 15],
+  ['15 a 60 min', (e) => !e.na_chegada && e.atraso > 15 && e.atraso <= 60],
+  ['1 a 4 h', (e) => !e.na_chegada && e.atraso > 60 && e.atraso <= 240],
+  ['4 a 24 h', (e) => !e.na_chegada && e.atraso > 240 && e.atraso <= 1440],
+  ['Mais de 1 dia', (e) => !e.na_chegada && e.atraso > 1440],
+];
+const quantil = (arr, p) => (arr.length ? arr[Math.min(arr.length - 1, Math.floor((arr.length - 1) * p))] : null);
+
+function gerarCheckDemo(de, ate) {
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const r = [];
+  for (const dia of listaDias(de, ate)) {
+    if (fimDeSemana(dia)) continue;
+    for (let k = 0; k < 35; k++) {
+      const ch = new Date(`${dia}T08:00:00-03:00`).getTime() + rnd() * 10 * 3600e3;
+      const na = rnd() < 0.06, at = na ? 0 : Math.pow(rnd(), 3) * 300 + rnd() * 10;
+      const a = ch + at * MIN, b = a + (na ? 0 : rnd() * 4 * MIN);
+      r.push({ message_id: `demo${dia}${k}`, thread_id: `demo${k}`, chegada: new Date(ch).toISOString(), entrada_min: new Date(a).toISOString(), entrada_max: new Date(b).toISOString(), na_chegada: na, dia_entrada: dia });
+    }
+  }
+  return r;
+}
+
+async function carregarCheck(forcar = false) {
+  if (estado.hoje) { desenharCheck(); return; }
+  const chave = `${estado.de}|${estado.ate}|${estado.demo}`;
+  if (!forcar && estado.check?.chave === chave) { desenharCheck(); return; }
+  estado.check = { chave, carregando: true };
+  desenharCheck();
+  try {
+    let lista;
+    if (estado.demo) lista = gerarCheckDemo(estado.de, estado.ate);
+    else {
+      const r = await fetch(`/api/check?de=${estado.de}&ate=${estado.ate}`, { headers: { Authorization: 'Bearer ' + store.get('senha-painel') } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Erro ao carregar o Check.');
+      lista = j.entradas;
+    }
+    if (estado.check.chave !== chave) return; // o período mudou enquanto carregava
+    estado.check = { chave, entradas: prepararEntradas(lista) };
+  } catch (e) {
+    estado.check = { chave, erro: e.message };
+  }
+  desenharCheck();
+}
+
+function desenharCheck() {
+  const ck = estado.check;
+  const aviso = (txt) => { $('#check-kpis').innerHTML = `<div class="vazio">${txt}</div>`; ['#check-faixas', '#check-dias', '#check-lista'].forEach((s) => { $(s).innerHTML = ''; }); };
+  if (estado.hoje) return aviso('O Check de hoje ainda não existe: os horários de cada dia são gravados na coleta das 00:35. Escolha "Ontem" ou um período.');
+  if (!ck || ck.carregando) return aviso('Carregando…');
+  if (ck.erro) return aviso(esc(ck.erro));
+  const E = ck.entradas;
+  if (!E.length) return aviso('Sem dados do Check neste período. A coleta grava um dia por vez, a partir de quando começou a rodar (dá para reprocessar até 6 dias atrás).');
+  const manuais = E.filter((e) => !e.na_chegada), tempos = manuais.map((e) => e.atraso).sort((a, b) => a - b);
+  const mais1h = manuais.filter((e) => e.atraso > 60).length, mais1d = manuais.filter((e) => e.atraso > 1440).length;
+  const tile = (rot, val, sub) => `<div class="kpi"><div class="rot">${rot}</div><div class="val num">${val}</div><div class="sub">${sub}</div></div>`;
+  $('#check-kpis').innerHTML = `<div class="kpis">${[
+    tile('Entraram no suporte', fmt(E.length), 'e-mails recebidos no período'),
+    tile('Tempo mediano até a etiqueta', tempos.length ? duracao(quantil(tempos, 0.5)) : '–', 'metade entrou no suporte até esse tempo'),
+    tile('90% entraram em até', tempos.length ? duracao(quantil(tempos, 0.9)) : '–', `o mais demorado: ${tempos.length ? duracao(tempos.at(-1)) : '–'}`),
+    tile('Mais de 1 h', fmt(mais1h), `${pct(mais1h, E.length)} das entradas${mais1d ? ` · ${fmt(mais1d)} com mais de 1 dia` : ''}`),
+    tile('Já chegaram com a etiqueta', fmt(E.length - manuais.length), `${pct(E.length - manuais.length, E.length)} (filtro do Gmail)`),
+  ].join('')}</div>`;
+
+  // distribuição
+  const cont = FAIXAS_TEMPO.map(([n, f]) => [n, E.filter(f).length]);
+  const mx = Math.max(1, ...cont.map(([, v]) => v));
+  $('#check-faixas').innerHTML = cont.map(([n, v]) => `<div class="pilha-linha" style="grid-template-columns:170px 1fr 90px"><span>${n}</span><div class="pilha" style="background:transparent"><div style="width:${(v / mx) * 100}%;background:var(--s-receb);border-radius:6px" data-tip="${n}|E-mails|${v}|${pct(v, E.length)}"></div></div><span class="num" style="text-align:right">${fmt(v)} <span class="muted small">${pct(v, E.length)}</span></span></div>`).join('');
+
+  // por dia
+  const porDia = new Map();
+  for (const e of E) { if (!porDia.has(e.dia_entrada)) porDia.set(e.dia_entrada, []); porDia.get(e.dia_entrada).push(e); }
+  $('#check-dias').innerHTML = '<thead><tr><th>Dia</th><th class="n">Entradas</th><th class="n">Mediana até a etiqueta</th><th class="n">90% em até</th><th class="n">Mais de 1 h</th></tr></thead><tbody>' +
+    [...porDia.keys()].sort().reverse().map((dia) => {
+      const l = porDia.get(dia), t = l.filter((e) => !e.na_chegada).map((e) => e.atraso).sort((a, b) => a - b), h = t.filter((x) => x > 60).length;
+      return `<tr><td>${longo(dia)}</td><td class="n">${fmt(l.length)}</td><td class="n">${t.length ? duracao(quantil(t, 0.5)) : '–'}</td><td class="n">${t.length ? duracao(quantil(t, 0.9)) : '–'}</td><td class="n">${fmt(h)} <span class="muted small">${pct(h, l.length)}</span></td></tr>`;
+    }).join('') + '</tbody>';
+  desenharListaCheck();
+}
+
+function desenharListaCheck() {
+  const E = estado.check?.entradas; if (!E) return;
+  const filtro = $('#check-filtro').value, ordem = $('#check-ordem').value;
+  const f = { todos: () => true, h1: (e) => !e.na_chegada && e.atraso > 60, m15: (e) => !e.na_chegada && e.atraso > 15, chegada: (e) => e.na_chegada }[filtro];
+  const lista = E.filter(f).sort(ordem === 'atraso' ? (a, b) => b.atraso - a.atraso : (a, b) => b.entrada_min.localeCompare(a.entrada_min));
+  const limite = estado.checkLimite || 200;
+  const entrada = (e) => (e.na_chegada ? `${dataHora(e.entrada_min)}` : e.largura < 1 ? dataHora(e.entrada_min) : `${dataHora(e.entrada_min)}–${soHora(e.entrada_max)}`);
+  $('#check-lista').innerHTML = `<p class="small muted" style="margin:0 0 8px">${fmt(lista.length)} e-mail(s)${lista.length > limite ? ` · mostrando ${fmt(limite)}` : ''}</p>
+    <div class="tabela-wrap"><table><thead><tr><th>Chegou</th><th>Entrou no suporte</th><th class="n">Tempo até a etiqueta</th><th>Como</th><th></th></tr></thead><tbody>` +
+    lista.slice(0, limite).map((e) => `<tr>
+      <td class="num">${dataHora(e.chegada)}</td>
+      <td class="num">${entrada(e)}</td>
+      <td class="n">${e.na_chegada ? '–' : (e.largura > 10 ? '≈ ' : '') + duracao(e.atraso)}</td>
+      <td class="small">${e.na_chegada ? 'Chegou com a etiqueta' : 'Etiqueta posta depois'}</td>
+      <td><a class="link-gmail" href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(e.thread_id)}" target="_blank" rel="noopener" title="Abre a conversa no Gmail (na 1ª conta Google aberta no navegador)">Abrir no Gmail</a></td></tr>`).join('') +
+    `</tbody></table></div>${lista.length > limite ? '<button class="btn" id="check-mais" style="margin-top:10px">Mostrar mais</button>' : ''}`;
+  $('#check-mais')?.addEventListener('click', () => { estado.checkLimite = limite + 300; desenharListaCheck(); });
+}
+
+function baixarCSVCheck() {
+  const E = estado.check?.entradas; if (!E?.length) return;
+  const linhas = [['dia_entrada', 'chegada', 'entrada_min', 'entrada_max', 'minutos_ate_etiqueta', 'chegou_com_etiqueta', 'message_id', 'thread_id'].join(';'),
+    ...E.map((e) => [e.dia_entrada, dataHora(e.chegada), dataHora(e.entrada_min), dataHora(e.entrada_max), e.na_chegada ? 0 : Math.round(e.atraso), e.na_chegada ? 'sim' : 'não', e.message_id, e.thread_id].join(';'))];
+  const blob = new Blob(['﻿' + linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `check-suporte_${estado.de}_${estado.ate}${estado.demo ? '_exemplo' : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ---------- CSV ----------
@@ -810,6 +965,9 @@ for (const id of ['de', 'ate']) $('#' + id).addEventListener('change', () => {
 });
 $('#btn-atualizar').addEventListener('click', carregar);
 $('#btn-csv').addEventListener('click', baixarCSV);
+$('#check-csv').addEventListener('click', baixarCSVCheck);
+$('#check-filtro').addEventListener('change', () => { estado.checkLimite = 200; desenharListaCheck(); });
+$('#check-ordem').addEventListener('change', () => { estado.checkLimite = 200; desenharListaCheck(); });
 $('#btn-agora').addEventListener('click', () => atualizarAgora(true));
 $('#btn-recontar').addEventListener('click', () => atualizarAgora(true));
 document.querySelectorAll('#seg-foto button').forEach((b) => b.addEventListener('click', () => { estado.verFoto = b.dataset.foto; if (estado.calc) caixas(estado.calc); }));
@@ -817,7 +975,7 @@ $('#form-login').addEventListener('submit', (ev) => { ev.preventDefault(); store
 $('#btn-demo').addEventListener('click', () => { estado.demo = true; carregar(); });
 let tResize; addEventListener('resize', () => { clearTimeout(tResize); tResize = setTimeout(() => estado.dados && (fluxo(estado.dados, estado.calc), evolucaoCaixa(estado.calc)), 150); });
 // menu ativo
-const PAGINAS = { resumo: 'Resumo', fluxo: 'Fluxo diário', caixa: 'Caixa', equipe: 'Equipe', rotina: 'Rotina' };
+const PAGINAS = { resumo: 'Resumo', fluxo: 'Fluxo diário', caixa: 'Caixa', equipe: 'Equipe', check: 'Check', rotina: 'Rotina' };
 function abrirPagina() {
   const id = PAGINAS[location.hash.slice(1)] ? location.hash.slice(1) : 'resumo';
   document.querySelectorAll('.pagina').forEach((p) => { p.hidden = p.dataset.pagina !== id; });
@@ -826,7 +984,8 @@ function abrirPagina() {
   document.title = PAGINAS[id] + ' · Caixa do Suporte';
   scrollTo(0, 0);
   esconderTip();
-  if (estado.dados) { fluxo(estado.dados, estado.calc); evolucaoCaixa(estado.calc); } // gráficos medem a largura visível
+  if (estado.dados) { fluxo(estado.vista || estado.dados, estado.calc); evolucaoCaixa(estado.calc); } // gráficos medem a largura visível
+  if (id === 'check' && estado.dados) carregarCheck();
 }
 addEventListener('hashchange', abrirPagina);
 abrirPagina();
