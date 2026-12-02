@@ -405,6 +405,7 @@ async function carregar() {
     desenhar();
   } catch (e) {
     $('#sub-periodo').textContent = 'Erro: ' + e.message;
+    if (!estado.dados) { store.del('senha-painel'); mostrarLogin('Erro: ' + e.message); }
   } finally {
     $('#main').classList.remove('carregando');
   }
