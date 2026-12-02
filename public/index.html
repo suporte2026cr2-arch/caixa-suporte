@@ -239,7 +239,7 @@ tr:last-child td { border-bottom: 0; }
       <div class="card c12">
         <div class="card-cab">
           <div><h2>Recebidas × concluídas por dia</h2><p>Conversas. Recebidas pela chegada na caixa; concluídas pelo dia em que a etiqueta de concluído foi posta.</p></div>
-          <div class="legenda"><span><i class="linha" style="background:var(--s-receb)"></i>Recebidas</span><span><i class="linha" style="background:var(--s-concl)"></i>Concluídas</span><span><i style="background:var(--shade);border:1px dashed var(--text-3)"></i>Últimos 7 dias (recebidas ainda podem crescer)</span></div>
+          <div class="legenda"><span><i style="background:var(--s-receb)"></i>Recebidas</span><span><i style="background:var(--s-concl)"></i>Concluídas</span><span><i style="background:var(--s-receb);opacity:.45"></i>Recebidas dos últimos 7 dias (ainda podem crescer)</span></div>
         </div>
         <div class="grafico" id="g-fluxo"></div>
       </div>
@@ -477,56 +477,123 @@ document.addEventListener('mousemove', (ev) => {
   mostrarTip(ev, `<div class="t">${titulo}</div><div class="l"><span>${nome}</span><b class="num">${fmt(+val)}${p ? ` · ${p}` : ''}</b></div>`);
 });
 
-function linhas(el, { dias, series, sombraDe }) {
-  const W = Math.max(320, el.clientWidth), H = 260, m = { t: 12, r: 70, b: 28, l: 40 };
-  const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const vals = series.flatMap((s) => s.valores).filter((v) => v != null);
-  if (!vals.length) { el.innerHTML = '<div class="vazio">Sem dados no período.</div>'; return; }
-  if (dias.length === 1) { // um dia só: barras com o valor de cada série
-    const mx = Math.max(...vals, 1);
-    el.innerHTML = `<div style="padding:8px 0">${series.map((se) => `<div class="pilha-linha"><span>${esc(se.nome)}</span><div class="pilha" style="background:transparent"><div style="width:${((se.valores[0] || 0) / mx) * 100}%;background:var(${se.cor});border-radius:6px" data-tip="${longo(dias[0])}|${esc(se.nome)}|${se.valores[0] ?? ''}"></div></div><span class="num" style="text-align:right;font-weight:600">${fmt(se.valores[0])}</span></div>`).join('')}</div>`;
-    return;
-  }
-  const max = niceMax(Math.max(...vals, 1));
-  const x = (i) => m.l + (dias.length === 1 ? iw / 2 : (i / (dias.length - 1)) * iw);
-  const y = (v) => m.t + ih - (v / max) * ih;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(max * f));
-  const passo = Math.ceil(dias.length / Math.max(2, Math.floor(iw / 64)));
-  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(series.map((x) => x.nome).join(' e '))} por dia">`;
-  if (sombraDe != null) { const i0 = dias.findIndex((d) => d >= sombraDe); if (i0 >= 0) s += `<rect x="${x(i0) - (i0 ? iw / (dias.length - 1) / 2 : 0)}" y="${m.t}" width="${m.l + iw - x(i0) + (i0 ? iw / (dias.length - 1) / 2 : 0)}" height="${ih}" fill="var(--shade)"/>`; }
-  s += '<g class="eixo">';
+// ---------- escala e recorte ----------
+// Eixo com números redondos (0, 50, 100...) e 4 a 5 marcas.
+function escala(vmax) {
+  const bruto = Math.max(vmax, 1) / 4, p = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const passo = Math.max(1, [1, 2, 2.5, 5, 10].map((f) => f * p).find((v) => v >= bruto));
+  const max = passo * Math.ceil(Math.max(vmax, 1) / passo);
+  const ticks = []; for (let t = 0; t <= max + 1e-9; t += passo) ticks.push(Math.round(t * 100) / 100);
+  return { max, ticks };
+}
+// Começa no primeiro dia com dados (evita o vazio antes de a rotina começar).
+function recortar(dias, series) {
+  const i0 = dias.findIndex((_, i) => series.some((s) => s.valores[i] != null));
+  if (i0 <= 0) return { dias, series, cortado: null };
+  return { dias: dias.slice(i0), series: series.map((s) => ({ ...s, valores: s.valores.slice(i0) })), cortado: dias[i0] };
+}
+const notaCorte = (cortado) => (cortado ? `<p class="aviso" style="margin-top:6px">Sem dados antes de ${curto(cortado)} (a rotina grava a partir do dia em que começou).</p>` : '');
+function barrasUmDia(el, dia, series) {
+  const mx = Math.max(...series.map((s) => s.valores[0] || 0), 1);
+  el.innerHTML = `<div style="padding:8px 0">${series.map((se) => `<div class="pilha-linha"><span>${esc(se.nome)}</span><div class="pilha" style="background:transparent"><div style="width:${((se.valores[0] || 0) / mx) * 100}%;background:var(${se.cor});border-radius:6px" data-tip="${longo(dia)}|${esc(se.nome)}|${se.valores[0] ?? ''}"></div></div><span class="num" style="text-align:right;font-weight:600">${fmt(se.valores[0])}</span></div>`).join('')}</div>`;
+}
+const topoArredondado = (x, y, w, y0) => { const r = Math.min(3, w / 2, y0 - y); return `M${x},${y0}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y0}Z`; };
+
+// ---------- colunas por dia (recebidas × concluídas) ----------
+function colunas(el, { dias: dias0, series: series0, claroDe }) {
+  if (!series0.some((s) => s.valores.some((v) => v != null))) { el.innerHTML = '<div class="vazio">Sem dados no período.</div>'; return; }
+  const { dias, series, cortado } = recortar(dias0, series0);
+  if (dias.length === 1) { barrasUmDia(el, dias[0], series); el.insertAdjacentHTML('beforeend', notaCorte(cortado)); return; }
+  const W = Math.max(320, el.clientWidth), H = 280, m = { t: 14, r: 8, b: 30, l: 40 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, n = dias.length, k = series.length;
+  const { max, ticks } = escala(Math.max(...series.flatMap((s) => s.valores.filter((v) => v != null))));
+  const y = (v) => m.t + ih - (v / max) * ih, y0 = m.t + ih;
+  const passoX = iw / n, grupo = Math.min(passoX * 0.74, 44), gap = 2, bw = Math.max(1, (grupo - gap * (k - 1)) / k);
+  const cx = (i) => m.l + passoX * (i + 0.5);
+  const cadaRotulo = Math.max(1, Math.ceil(46 / passoX));
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(series.map((x) => x.nome).join(' e '))} por dia"><g class="eixo">`;
   for (const t of ticks) s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
-  dias.forEach((d, i) => { if (i % passo === 0 || i === dias.length - 1 && (dias.length - 1) % passo > passo / 2) s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${curto(d)}</text>`; });
+  dias.forEach((d, i) => { if ((n - 1 - i) % cadaRotulo === 0) s += `<text x="${cx(i)}" y="${H - 9}" text-anchor="middle"${fimDeSemana(d) ? ' opacity=".55"' : ''}>${curto(d)}</text>`; });
+  s += `</g><rect class="foco" y="${m.t}" height="${ih}" width="${passoX}" rx="6" fill="var(--grid)" visibility="hidden"/>`;
+  dias.forEach((d, i) => {
+    const x0 = cx(i) - grupo / 2;
+    series.forEach((se, j) => {
+      const v = se.valores[i]; if (!v) return;
+      const claro = se.claro && claroDe && d >= claroDe;
+      s += `<path d="${topoArredondado(x0 + j * (bw + gap), y(v), bw, y0)}" fill="var(${se.cor})"${claro ? ' fill-opacity=".45"' : ''}/>`;
+    });
+  });
+  s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y0}" y2="${y0}" stroke="var(--border)"/>`;
+  s += `<rect class="alvo" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
+  el.innerHTML = s + notaCorte(cortado);
+  const svg = el.querySelector('svg'), foco = svg.querySelector('.foco'), alvo = svg.querySelector('.alvo');
+  alvo.addEventListener('mousemove', (ev) => {
+    const r = svg.getBoundingClientRect(); const px = ((ev.clientX - r.left) / r.width) * W;
+    const i = Math.max(0, Math.min(n - 1, Math.floor((px - m.l) / passoX)));
+    foco.setAttribute('x', m.l + passoX * i); foco.setAttribute('visibility', 'visible');
+    const [a, b] = series.map((se) => se.valores[i]);
+    const saldo = a != null && b != null && k === 2 ? b - a : null;
+    mostrarTip(ev, `<div class="t">${longo(dias[i])}</div>` + series.map((se) => `<div class="l"><span><i style="background:var(${se.cor})"></i>${esc(se.nome)}</span><b class="num">${fmt(se.valores[i])}</b></div>`).join('') +
+      (saldo != null ? `<div class="l" style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px"><span>Saldo</span><b class="num">${saldo > 0 ? '+' : ''}${fmt(saldo)}</b></div>` : '') +
+      (claroDe && dias[i] >= claroDe ? '<div class="muted small" style="margin-top:4px">Recebidas ainda podem crescer</div>' : ''));
+  });
+  alvo.addEventListener('mouseleave', () => { foco.setAttribute('visibility', 'hidden'); esconderTip(); });
+}
+
+// ---------- linhas com área (evolução da caixa) ----------
+function linhas(el, { dias: dias0, series: series0 }) {
+  if (!series0.some((s) => s.valores.some((v) => v != null))) { el.innerHTML = '<div class="vazio">Sem dados no período.</div>'; return; }
+  const { dias, series, cortado } = recortar(dias0, series0);
+  if (dias.length === 1) { barrasUmDia(el, dias[0], series); el.insertAdjacentHTML('beforeend', notaCorte(cortado)); return; }
+  const W = Math.max(320, el.clientWidth), H = 260, m = { t: 14, r: 110, b: 30, l: 40 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, n = dias.length;
+  const { max, ticks } = escala(Math.max(...series.flatMap((s) => s.valores.filter((v) => v != null))));
+  const x = (i) => m.l + (i / (n - 1)) * iw, y = (v) => m.t + ih - (v / max) * ih, y0 = m.t + ih;
+  const cadaRotulo = Math.max(1, Math.ceil(56 / (iw / (n - 1))));
+  const uid = Math.random().toString(36).slice(2, 7);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(series.map((x) => x.nome).join(' e '))} por dia"><defs>`;
+  series.forEach((se, k) => { s += `<linearGradient id="g${uid}${k}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(${se.cor})" stop-opacity=".22"/><stop offset="1" stop-color="var(${se.cor})" stop-opacity="0"/></linearGradient>`; });
+  s += '</defs><g class="eixo">';
+  for (const t of ticks) s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
+  dias.forEach((d, i) => { if ((n - 1 - i) % cadaRotulo === 0) s += `<text x="${x(i)}" y="${H - 9}" text-anchor="middle">${curto(d)}</text>`; });
   s += '</g>';
-  for (const se of series) {
-    let dPath = '', on = false;
-    se.valores.forEach((v, i) => { if (v == null) { on = false; return; } dPath += `${on ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; on = true; });
-    s += `<path d="${dPath}" fill="none" stroke="var(${se.cor})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  series.forEach((se, k) => {
+    // trechos contínuos (dias sem foto quebram a linha)
+    const trechos = []; let atual = [];
+    se.valores.forEach((v, i) => { if (v == null) { if (atual.length) trechos.push(atual); atual = []; } else atual.push(i); });
+    if (atual.length) trechos.push(atual);
+    for (const t of trechos) {
+      const linha = t.map((i, j) => `${j ? 'L' : 'M'}${x(i).toFixed(1)},${y(se.valores[i]).toFixed(1)}`).join('');
+      if (t.length > 1) s += `<path d="${linha}L${x(t.at(-1)).toFixed(1)},${y0}L${x(t[0]).toFixed(1)},${y0}Z" fill="url(#g${uid}${k})"/>`;
+      s += `<path d="${linha}" fill="none" stroke="var(${se.cor})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (t.length === 1) s += `<circle cx="${x(t[0])}" cy="${y(se.valores[t[0]])}" r="3" fill="var(${se.cor})"/>`;
+    }
     const li = se.valores.findLastIndex((v) => v != null);
-    if (li >= 0) s += `<circle cx="${x(li)}" cy="${y(se.valores[li])}" r="4" fill="var(${se.cor})" stroke="var(--surface)" stroke-width="2"/><text x="${x(li) + 8}" y="${y(se.valores[li]) + 4}" font-size="11" fill="var(--text-2)" font-family="Inter">${esc(se.nome)}</text>`;
-  }
-  s += `<line class="mira" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="var(--text-3)" stroke-dasharray="3 3" visibility="hidden"/>`;
+    if (li >= 0) s += `<circle cx="${x(li)}" cy="${y(se.valores[li])}" r="4" fill="var(${se.cor})" stroke="var(--surface)" stroke-width="2"/><text x="${x(li) + 8}" y="${y(se.valores[li]) + 4}" font-size="11" fill="var(--text-2)" font-family="Inter">${esc(se.nome)} · ${fmt(se.valores[li])}</text>`;
+  });
+  s += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y0}" y2="${y0}" stroke="var(--border)"/>`;
+  s += `<line class="mira" x1="0" x2="0" y1="${m.t}" y2="${y0}" stroke="var(--text-3)" stroke-dasharray="3 3" visibility="hidden"/>`;
   s += series.map((se, k) => `<circle class="ponto p${k}" r="5" fill="var(${se.cor})" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`).join('');
   s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="alvo"/></svg>`;
-  el.innerHTML = s;
+  el.innerHTML = s + notaCorte(cortado);
   const svg = el.querySelector('svg'), mira = svg.querySelector('.mira'), alvo = svg.querySelector('.alvo');
   alvo.addEventListener('mousemove', (ev) => {
     const r = svg.getBoundingClientRect(); const px = ((ev.clientX - r.left) / r.width) * W;
-    const i = Math.max(0, Math.min(dias.length - 1, Math.round(((px - m.l) / iw) * (dias.length - 1))));
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / iw) * (n - 1))));
     mira.setAttribute('x1', x(i)); mira.setAttribute('x2', x(i)); mira.setAttribute('visibility', 'visible');
     series.forEach((se, k) => { const p = svg.querySelector('.p' + k); const v = se.valores[i]; if (v == null) p.setAttribute('visibility', 'hidden'); else { p.setAttribute('cx', x(i)); p.setAttribute('cy', y(v)); p.setAttribute('visibility', 'visible'); } });
-    mostrarTip(ev, `<div class="t">${longo(dias[i])}</div>` + series.map((se) => `<div class="l"><span><i style="background:var(${se.cor})"></i>${esc(se.nome)}</span><b class="num">${fmt(se.valores[i])}</b></div>`).join('') + (sombraDe && dias[i] >= sombraDe ? '<div class="muted small" style="margin-top:4px">Recebidas ainda em consolidação</div>' : ''));
+    mostrarTip(ev, `<div class="t">${longo(dias[i])}</div>` + series.map((se) => `<div class="l"><span><i style="background:var(${se.cor})"></i>${esc(se.nome)}</span><b class="num">${fmt(se.valores[i])}</b></div>`).join(''));
   });
   alvo.addEventListener('mouseleave', () => { mira.setAttribute('visibility', 'hidden'); svg.querySelectorAll('.ponto').forEach((p) => p.setAttribute('visibility', 'hidden')); esconderTip(); });
 }
-function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const f of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (f * p >= v) return f * p; return 10 * p; }
 
 function fluxo(d, c) {
-  linhas($('#g-fluxo'), { dias: c.dias, sombraDe: somarDias(d.hoje, -7), series: [
-    { nome: 'Recebidas', cor: '--s-receb', valores: c.dias.map((x) => c.porDia.get(x)?.recebidas ?? null) },
+  colunas($('#g-fluxo'), { dias: c.dias, claroDe: somarDias(d.hoje, -7), series: [
+    { nome: 'Recebidas', cor: '--s-receb', claro: true, valores: c.dias.map((x) => c.porDia.get(x)?.recebidas ?? null) },
     { nome: 'Concluídas', cor: '--s-concl', valores: c.dias.map((x) => c.porDia.get(x)?.concluidas ?? null) },
   ] });
 }
+
 function evolucaoCaixa(c) {
   linhas($('#g-caixa'), { dias: c.dias, series: [
     { nome: 'Suporte geral', cor: '--s-geral', valores: c.dias.map((x) => c.fotos.get(x)?.get('suporte-geral')?.total ?? null) },
